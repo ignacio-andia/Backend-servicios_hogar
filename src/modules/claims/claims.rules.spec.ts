@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ClaimPriority, ClaimStatus } from '../../generated/prisma/client.js';
 import {
+  assigneeToNotify,
+  assignmentNotification,
   defaultDueAt,
   dueAtError,
   isOverdue,
@@ -39,5 +41,29 @@ describe('claims.rules', () => {
     expect(situationWhere('PENDIENTE', NOW)).toEqual(pending);
     expect(situationWhere('VENCIDO', NOW)).toEqual({ ...pending, dueAt: { lt: NOW } });
     expect(situationWhere('EN_PLAZO', NOW)).toEqual({ ...pending, dueAt: { gte: NOW } });
+  });
+});
+
+describe('aviso al responsable (RN-9)', () => {
+  const ADMIN = 'admin-que-asigna';
+  const OTHER = 'otro-admin';
+
+  it('avisa al nuevo responsable', () => {
+    expect(assigneeToNotify(null, OTHER, ADMIN)).toBe(OTHER);
+    expect(assigneeToNotify('anterior', OTHER, ADMIN)).toBe(OTHER);
+  });
+
+  it('no avisa si queda sin responsable, no cambia o se lo asigna a si mismo', () => {
+    expect(assigneeToNotify(OTHER, null, ADMIN)).toBeNull();
+    expect(assigneeToNotify(OTHER, OTHER, ADMIN)).toBeNull();
+    expect(assigneeToNotify(null, ADMIN, ADMIN)).toBeNull();
+  });
+
+  it('arma el aviso con la prioridad y el reclamo, sin datos del cliente', () => {
+    const notification = assignmentNotification('claim-1', ClaimPriority.URGENTE);
+    expect(notification.type).toBe('RECLAMO_ASIGNADO');
+    expect(notification.title).toBe('Reclamo asignado');
+    expect(notification.message).toContain('prioridad urgente');
+    expect(notification.resource).toEqual({ type: 'RECLAMO', id: 'claim-1' });
   });
 });

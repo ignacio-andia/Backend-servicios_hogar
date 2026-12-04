@@ -1,8 +1,11 @@
 import {
   ClaimPriority,
   ClaimStatus,
+  NotificationResourceType,
+  NotificationType,
   type Prisma,
 } from '../../generated/prisma/client.js';
+import type { NewNotification } from '../notifications/notifications.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -69,4 +72,45 @@ export function situationWhere(
     case 'EN_PLAZO':
       return { ...pending, dueAt: { gte: now } };
   }
+}
+const PRIORITY_LABELS: Readonly<Record<ClaimPriority, string>> = {
+  URGENTE: 'urgente',
+  ALTA: 'alta',
+  MEDIA: 'media',
+  BAJA: 'baja',
+};
+
+/**
+ * RN-9: a quien avisar al cambiar el responsable. Solo al NUEVO responsable,
+ * y nunca a quien hizo la asignacion (asignarse a uno mismo no avisa).
+ * Devuelve null si no hay a quien avisar.
+ */
+export function assigneeToNotify(
+  previousAssigneeId: string | null,
+  newAssigneeId: string | null,
+  actorId: string,
+): string | null {
+  if (newAssigneeId === null) {
+    return null; // quedo sin responsable
+  }
+  if (newAssigneeId === previousAssigneeId) {
+    return null; // el mismo responsable: ya sabia del reclamo
+  }
+  if (newAssigneeId === actorId) {
+    return null; // se lo asigno a si mismo
+  }
+  return newAssigneeId;
+}
+
+/** Texto del aviso al nuevo responsable. Sin datos personales del cliente. */
+export function assignmentNotification(
+  claimId: string,
+  priority: ClaimPriority,
+): NewNotification {
+  return {
+    type: NotificationType.RECLAMO_ASIGNADO,
+    title: 'Reclamo asignado',
+    message: `Te asignaron un reclamo con prioridad ${PRIORITY_LABELS[priority]}. Revisa su fecha límite en el panel de reclamos.`,
+    resource: { type: NotificationResourceType.RECLAMO, id: claimId },
+  };
 }
