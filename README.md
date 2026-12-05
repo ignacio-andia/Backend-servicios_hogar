@@ -335,7 +335,7 @@ No existe un seed aparte (`prisma/seed.ts`). La migración `20261111000000_creat
 
 ### 5. Crear el primer administrador (RF-04)
 
-Las cuentas de administrador no se registran públicamente (RF-04): **no existe ningún endpoint** para crearlas. El primer administrador se crea **una sola vez**, con un comando interno que se ejecuta en la máquina del servidor.
+Las cuentas de administrador no se registran públicamente (RF-04). El primer administrador se crea **una sola vez**, con un comando interno que se ejecuta en la máquina del servidor. Los siguientes los crea un administrador desde el sistema (`POST /api/users/administrators`, pantalla «Usuarios» del frontend).
 
 **Requisitos previos**
 
@@ -368,12 +368,12 @@ Se aplican las mismas reglas que en el registro público: contraseña de al meno
 
 **Reglas de seguridad**
 
-- Si ya existe **cualquier** cuenta con el rol `ADMINISTRADOR`, en cualquier estado, el comando termina con error y no crea nada. No sirve para crear administradores adicionales.
+- Si ya existe **cualquier** cuenta con el rol `ADMINISTRADOR`, en cualquier estado, el comando termina con error y no crea nada. No sirve para crear administradores adicionales: esos los crea un administrador con `POST /api/users/administrators`.
 - Si el correo ya está registrado, no se crea otra cuenta ni se convierte la existente en administrador.
 - Si se ejecuta dos veces a la vez, solo una ejecución crea la cuenta: un bloqueo de PostgreSQL serializa la comprobación y la creación.
 - La contraseña **no** se acepta por argumentos ni variables de entorno, para que no quede en el historial de comandos. Tampoco se guarda en archivos ni aparece en la salida.
 - El comando nunca se ejecuta al arrancar el servidor.
-- Para corregir un error (por ejemplo, un correo mal escrito) no existe todavía un mecanismo para gestionar administradores: hay que hacerlo manualmente en la base de datos.
+- Para corregir un error (por ejemplo, un correo mal escrito), otro administrador puede crear la cuenta correcta y desactivar la equivocada (`PATCH /api/users/:id/status`). El correo no se puede editar.
 
 ### Crear migraciones nuevas (solo quien modifica el esquema)
 
@@ -437,9 +437,10 @@ Base: `http://localhost:3000/api`. Los endpoints protegidos requieren la cabecer
 | `POST`  | `/api/auth/register`         | No  | Registro público. Crea la cuenta con el rol `CLIENTE` y devuelve `{ accessToken, tokenType, user }`. Responde `409` si el correo ya existe.                                                                                                                                                                                  |
 | `POST`  | `/api/auth/login`            | No  | Inicio de sesión. Devuelve `{ accessToken, tokenType, user }`. Responde `401` si las credenciales son inválidas y `403` si la cuenta no está activa.                                                                                                                                                                         |
 | `GET`   | `/api/auth/me`               | Sí  | Perfil del usuario autenticado.                                                                                                                                                                                                                                                                                              |
-| `GET`   | `/api/users?page=1&limit=20` | Sí  | Lista paginada de usuarios (`limit` máximo 100). **Solo administradores.**                                                                                                                                                                                                                                                   |
+| `GET`   | `/api/users?page=1&limit=20` | Sí  | Lista paginada de usuarios (`limit` máximo 100), con filtros opcionales: `search` (nombre, apellido o correo; cada palabra debe aparecer), `role` y `status`. **Solo administradores.**                                                                                                                                                                                                                                                   |
 | `GET`   | `/api/users/:id`             | Sí  | Consulta un usuario. El propio usuario o un administrador.                                                                                                                                                                                                                                                                   |
 | `PATCH` | `/api/users/:id`             | Sí  | Actualiza `firstName`, `lastName` o `phone`. El propio usuario o un administrador.                                                                                                                                                                                                                                           |
+| `POST`  | `/api/users/administrators`  | Sí  | Crea una cuenta de administrador activa (RF-04). Mismos datos y reglas que el registro (la contraseña es la inicial de la nueva cuenta). Queda en la bitácora con quién la creó. `409` si el correo ya existe. **Solo administradores.** |
 | `PATCH` | `/api/users/:id/status`      | Sí  | Cambia el estado (`ACTIVO`, `INACTIVO`, `SUSPENDIDO`). Un usuario solo puede pasar su propia cuenta a `INACTIVO`; un administrador puede asignar cualquier estado. Suspender una cuenta cancela, en la misma transacción, su solicitud de cambio de zona pendiente (causa `SUSPENSION_CUENTA`), con bitácora y notificación. |
 
 ### Catálogos: categorías de servicio (RF-48) y zonas (RF-49)

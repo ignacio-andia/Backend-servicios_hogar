@@ -69,8 +69,25 @@ Ejemplos inválidos:
 |---|---|---|---|---|
 | `page` | number | Omitible (por defecto 1) | entero ≥ 1 | `@Type(Number) @IsInt @Min(1)` |
 | `limit` | number | Omitible (por defecto 20) | entero de 1 a 100 | `@Type(Number) @IsInt @Min(1) @Max(100)` |
+| `search` | string | Omitible | hasta 100 caracteres | `@Trim @IsOptional @IsString @MaxLength(100)` |
+| `role` | `RoleName` | Omitible | `CLIENTE`, `TRABAJADOR`, `ADMINISTRADOR` | `@IsOptional @IsEnum(RoleName)` |
+| `status` | `UserStatus` | Omitible | `ACTIVO`, `INACTIVO`, `SUSPENDIDO` | `@IsOptional @IsEnum(UserStatus)` |
 
-No hay filtros ni búsqueda.
+`search` separa las palabras y exige que **cada una** aparezca en el nombre, el apellido o el correo, sin distinguir mayúsculas: `?search=ana perez` encuentra a «Ana Pérez». Vacío o solo espacios equivale a no enviarlo. Los filtros se combinan entre sí y el total de `meta` cuenta solo lo filtrado.
+
+### `CreateAdministratorDto`: `POST /api/users/administrators` (JSON)
+
+Hereda de `RegisterDto`: los mismos campos, validadores y mensajes (`firstName`, `lastName`, `email`, `password`, `phone?`). `password` es la contraseña inicial de la nueva cuenta. No admite `roles` ni `status` (400): la cuenta siempre es `ADMINISTRADOR` y `ACTIVO`.
+
+```json
+{
+  "firstName": "Lucía",
+  "lastName": "Rojas",
+  "email": "lucia.rojas@example.com",
+  "password": "Inicial2026",
+  "phone": "70712345"
+}
+```
 
 ### `UpdateUserDto`: `PATCH /api/users/:id` (JSON)
 

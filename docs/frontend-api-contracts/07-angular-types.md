@@ -173,6 +173,14 @@ export interface UpdateUserRequest {
   lastName?: string;
   phone?: string | null; // null, '' o solo espacios borran el telefono; omitirlo no lo cambia
 }
+// GET /api/users (solo administrador). Los filtros se combinan.
+export interface ListUsersQuery extends PageQuery {
+  search?: string; // cada palabra en nombre, apellido o correo
+  role?: RoleName;
+  status?: UserStatus;
+}
+// POST /api/users/administrators (RF-04): mismos campos que el registro.
+export type CreateAdministratorRequest = RegisterRequest;
 export interface UpdateUserStatusRequest {
   status: UserStatus;
 }
