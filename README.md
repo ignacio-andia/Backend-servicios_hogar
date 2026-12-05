@@ -333,6 +333,8 @@ Se conecta a PostgreSQL con tu `DATABASE_URL`. El resultado esperado es `Databas
 
 No existe un seed aparte (`prisma/seed.ts`). La migración `20261111000000_create_catalogs_and_audit_log` carga las cuatro categorías de servicio iniciales del documento de requerimientos (Plomería, Electricidad, Albañilería y Electrodomésticos) sin duplicarlas. Las **zonas** empiezan vacías: las registra un administrador (sección J). Las cuentas se crean con el endpoint de registro, salvo el primer administrador (paso 5).
 
+Para tener datos con los que probar o demostrar el sistema, use el script del paso 6.
+
 ### 5. Crear el primer administrador (RF-04)
 
 Las cuentas de administrador no se registran públicamente (RF-04): **no existe ningún endpoint** para crearlas. El primer administrador se crea **una sola vez**, con un comando interno que se ejecuta en la máquina del servidor.
@@ -374,6 +376,42 @@ Se aplican las mismas reglas que en el registro público: contraseña de al meno
 - La contraseña **no** se acepta por argumentos ni variables de entorno, para que no quede en el historial de comandos. Tampoco se guarda en archivos ni aparece en la salida.
 - El comando nunca se ejecuta al arrancar el servidor.
 - Para corregir un error (por ejemplo, un correo mal escrito) no existe todavía un mecanismo para gestionar administradores: hay que hacerlo manualmente en la base de datos.
+
+### 6. Cargar datos de prueba (opcional)
+
+`scripts/cargar-datos-prueba.mjs` crea, **a través de la API** y con las mismas reglas que la aplicación, un conjunto de datos para probar el sistema: no inserta nada a mano en la base de datos, así que también quedan el historial, la bitácora, los avisos, los pagos y las constancias.
+
+**Requisitos:** migraciones aplicadas (paso 2), el primer administrador creado (paso 5) y el backend encendido (`npm run start:dev`, sección I). En otra terminal:
+
+```bash
+npm run datos:prueba
+```
+
+El script pide el correo y la contraseña del administrador, y la contraseña que tendrán las cuentas de prueba (8 o más caracteres, con letras y números). Las contraseñas no se muestran al escribirlas ni se guardan.
+
+| Qué crea | Detalle |
+| --- | --- |
+| Zonas | Cercado, Quillacollo y Sacaba (si ya existen, las reutiliza) |
+| Clientes | `maria.perez@prueba.test` y `jorge.rojas@prueba.test` |
+| Trabajadores aprobados | `carlos.mamani@prueba.test` (Plomería, Cercado), `ana.quispe@prueba.test` (Plomería y Electricidad, Cercado), `luis.choque@prueba.test` (Electricidad, Quillacollo), `pedro.vargas@prueba.test` (Plomería, Cercado) y `sofia.torrez@prueba.test` (Electricidad, Sacaba) |
+| Verificación pendiente | `rosa.flores@prueba.test`, con un documento de identidad para revisar |
+| Solicitudes | Una en negociación (con oferta de Ana), una publicada sin ofertas, una terminada, dos cerradas y una acordada |
+| Calificaciones | Las de un trabajo cerrado y una opinión con lenguaje ofensivo para moderar (si el backend tiene habilitadas las calificaciones) |
+| Cambio de zona | Una solicitud pendiente de Pedro, de Cercado a Sacaba |
+
+Al terminar muestra las cuentas y los id de las solicitudes. Si los datos ya estaban cargados, se detiene sin crear nada; para cargarlos otra vez en la misma base, agregue un sufijo a los correos con `DATOS_SUFIJO`:
+
+```powershell
+$env:DATOS_SUFIJO = "2"; npm run datos:prueba
+```
+
+```bash
+DATOS_SUFIJO=2 npm run datos:prueba
+```
+
+Otras variables opcionales: `API_URL` (por defecto `http://localhost:3000/api`) y, para usarlo sin preguntas, `DATOS_ADMIN_CORREO`, `DATOS_ADMIN_CLAVE` y `DATOS_CLAVE`.
+
+> Úselo solo en bases de datos de desarrollo o de demostración, nunca en producción.
 
 ### Crear migraciones nuevas (solo quien modifica el esquema)
 
@@ -419,6 +457,7 @@ Para comprobar que inició correctamente:
 | `npm run build`              | Compila a `dist/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `npm run start:prod`         | Ejecuta la versión compilada (`dist/main`); requiere `npm run build`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `npm run admin:create-first` | Crea el **primer** administrador (sección H, paso 5). Solo funciona si no existe ninguno                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `npm run datos:prueba`       | Carga datos de prueba a través de la API (sección H, paso 6). Requiere el backend encendido y el primer administrador                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `npm run lint`               | Revisa el código con oxlint                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `npm run format`             | Formatea `src/` y `test/` con Prettier                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `npm test`                   | Pruebas unitarias (Vitest)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -725,6 +764,8 @@ prisma/
 ├── migrations/            # Migraciones versionadas (Prisma Migrate)
 └── schema.prisma          # Modelos y enums (usuarios, catálogos, perfiles, pedidos, etc.)
 prisma.config.ts           # Configuración de la CLI de Prisma 7 (esquema, migraciones, DATABASE_URL)
+scripts/
+└── cargar-datos-prueba.mjs # Datos de prueba creados a través de la API (npm run datos:prueba)
 
 src/
 ├── common/                # Código compartido entre módulos (configuración global, decoradores)
