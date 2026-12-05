@@ -92,8 +92,11 @@ describe('Integracion de la aplicacion (AppModule, e2e)', () => {
     expect(app.get(PaymentsConfig).advanceConfirmedBy).toBe('TRABAJADOR');
   });
 
-  it('deja desactivadas por defecto las decisiones pendientes del docente', () => {
-    expect(app.get(ReviewsConfig).policy.eligibleStatuses).toEqual([]);
+  it('sin configuracion se califican los trabajos terminados o cerrados (CU-45)', () => {
+    expect(app.get(ReviewsConfig).policy.eligibleStatuses).toEqual([
+      'TERMINADO',
+      'CERRADO',
+    ]);
   });
 
   const id = randomUUID();

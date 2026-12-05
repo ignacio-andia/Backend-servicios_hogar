@@ -1,21 +1,34 @@
 import { ConfigService } from '@nestjs/config';
 import { OrderStatus } from '../../generated/prisma/enums.js';
+import { REVIEW_NOT_FINISHED_MESSAGE } from './review-eligibility.policy.js';
 import {
-  REVIEW_DISABLED_MESSAGE,
-  REVIEW_NOT_FINISHED_MESSAGE,
-} from './review-eligibility.policy.js';
-import { ReviewsConfig, parseEligibleStatuses } from './reviews.config.js';
+  DEFAULT_ELIGIBLE_STATUSES,
+  ReviewsConfig,
+  parseEligibleStatuses,
+} from './reviews.config.js';
 
-describe('ReviewsConfig (estados que habilitan calificar, sin valores por defecto)', () => {
-  it('sin configurar, las calificaciones estan deshabilitadas para todo estado', () => {
+describe('ReviewsConfig (estados que habilitan calificar)', () => {
+  it('sin configurar, se califican los pedidos TERMINADO o CERRADO (CU-45)', () => {
     const { policy } = new ReviewsConfig(new ConfigService({}));
-    expect(policy.eligibleStatuses).toEqual([]);
-    expect(policy.denialReason({ status: OrderStatus.TERMINADO })).toBe(
-      REVIEW_DISABLED_MESSAGE,
-    );
-    expect(policy.denialReason({ status: OrderStatus.CERRADO })).toBe(
-      REVIEW_DISABLED_MESSAGE,
-    );
+    expect(policy.eligibleStatuses).toEqual(DEFAULT_ELIGIBLE_STATUSES);
+    expect(policy.denialReason({ status: OrderStatus.TERMINADO })).toBeNull();
+    expect(policy.denialReason({ status: OrderStatus.CERRADO })).toBeNull();
+    for (const status of [
+      OrderStatus.EN_EJECUCION,
+      OrderStatus.CANCELADO,
+      OrderStatus.EN_RECLAMO,
+    ]) {
+      expect(policy.denialReason({ status })).toBe(REVIEW_NOT_FINISHED_MESSAGE);
+    }
+  });
+
+  it('vacia o con solo espacios y comas, tambien usa los de CU-45', () => {
+    for (const raw of ['', ' , ']) {
+      const { policy } = new ReviewsConfig(
+        new ConfigService({ REVIEWS_ELIGIBLE_STATUSES: raw }),
+      );
+      expect(policy.eligibleStatuses).toEqual(DEFAULT_ELIGIBLE_STATUSES);
+    }
   });
 
   it('usa exactamente los estados configurados', () => {

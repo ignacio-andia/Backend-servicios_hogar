@@ -7,20 +7,30 @@ import {
 } from './review-eligibility.policy.js';
 
 /**
- * Estados que habilitan calificar (RF-45). REVIEWS_ELIGIBLE_STATUSES: lista
- * separada por comas de estados de pedido, por ejemplo "TERMINADO,CERRADO".
- * Sin valor las calificaciones quedan DESHABILITADAS: la definicion final
- * (CU-45 "Terminado o Cerrado" frente a CU-44 "Cerrado o con el pago final
- * confirmado") esta pendiente del docente y no se asume. Un estado desconocido
- * detiene el arranque.
+ * Estados del pedido que habilitan calificar si no se configura otra cosa:
+ * CU-45 paso 2, "el sistema verifica que el pedido este Terminado o Cerrado".
+ */
+export const DEFAULT_ELIGIBLE_STATUSES: readonly OrderStatus[] = [
+  OrderStatus.TERMINADO,
+  OrderStatus.CERRADO,
+];
+
+/**
+ * Estados que habilitan calificar (RF-45). REVIEWS_ELIGIBLE_STATUSES es una
+ * lista separada por comas (por ejemplo "CERRADO"); sin valor (ausente o
+ * vacia, como el resto de la configuracion del proyecto) se usan los de CU-45:
+ * TERMINADO y CERRADO. Un estado desconocido detiene el arranque.
  */
 @Injectable()
 export class ReviewsConfig {
   readonly policy: ReviewEligibilityPolicy;
 
   constructor(config: ConfigService) {
+    const configured = parseEligibleStatuses(
+      config.get<string>('REVIEWS_ELIGIBLE_STATUSES'),
+    );
     this.policy = statusEligibilityPolicy(
-      parseEligibleStatuses(config.get<string>('REVIEWS_ELIGIBLE_STATUSES')),
+      configured.length > 0 ? configured : DEFAULT_ELIGIBLE_STATUSES,
     );
   }
 }
