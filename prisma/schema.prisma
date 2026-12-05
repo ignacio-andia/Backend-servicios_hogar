@@ -54,8 +54,8 @@ model User {
   receiptsAsWorker     ServiceReceipt[]             @relation("ServiceReceiptWorker")
   reviewsAuthored      Review[]                     @relation("ReviewAuthor")
   reviewsReceived      Review[]                     @relation("ReviewTarget")
-  reviewsHidden        Review[]                     @relation("ReviewHiddenBy")
   reviewsFlagReviewed  Review[]                     @relation("ReviewFlagReviewedBy")
+  reviewsHidden        Review[]                     @relation("ReviewHiddenBy")
 
   @@index([status])
   @@map("users")
