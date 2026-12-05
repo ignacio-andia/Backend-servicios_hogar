@@ -166,7 +166,7 @@ export class OffersTimelineSource implements TimelineSource {
           at: event.createdAt,
           actor: recordActor(event),
           summary: isProposal
-            ? `${event.type === OfferEventType.PROPUESTA ? 'Oferta' : 'Contraoferta'} de ${byWorker ? 'el trabajador al cliente' : 'el cliente al trabajador'}: Bs ${event.amount?.toFixed(2)}`
+            ? `${event.type === OfferEventType.PROPUESTA ? 'Oferta' : 'Contraoferta'} ${byWorker ? 'del trabajador al cliente' : 'del cliente al trabajador'}: Bs ${event.amount?.toFixed(2)}`
             : OFFER_CLOSING_SUMMARY[event.type],
           details: {
             offerId: event.offerId,
