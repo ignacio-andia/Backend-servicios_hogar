@@ -68,5 +68,6 @@ exige tocar `User` (modelo compartido); se resuelve al reconciliar el schema.
 | RN-6 | Pendiente = ABIERTO o EN_REVISION. Vencido = pendiente con `dueAt` pasado. Se calcula con el reloj de la BD, no se guarda. |
 | RN-7 | Cada cambio queda en la bitácora (`RECLAMO` / `EDICION`) con el antes y el después. |
 | RN-8 | Orden del listado: prioridad (URGENTE primero), fecha límite más cercana, más antiguo. |
+| RN-9 | Al cambiar el responsable se avisa al nuevo con una notificación `RECLAMO_ASIGNADO`, en la misma transacción. No se avisa si queda sin responsable, si es el mismo de antes o si el administrador se lo asigna a sí mismo. |
 
 Las reglas puras están en `claims.rules.ts` y se prueban en `claims.rules.spec.ts`.
