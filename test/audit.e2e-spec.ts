@@ -166,6 +166,38 @@ describe('AuditModule (e2e)', () => {
       expect(data.every((log) => log.actor.id === adminB.id)).toBe(true);
     });
 
+    it('busca al responsable por nombre o correo (actorSearch)', async () => {
+      const byEmail = await list({ actorSearch: `admin-b-${RUN_ID}` });
+      expect(byEmail.data).toHaveLength(2);
+      expect(byEmail.data.every((log) => log.actor.id === adminB.id)).toBe(
+        true,
+      );
+
+      // Cada palabra debe aparecer en el nombre, el apellido o el correo.
+      const byWords = await list({ actorSearch: `ADMIN-A e2e ${RUN_ID}` });
+      expect(byWords.data).toHaveLength(2);
+      expect(byWords.data.every((log) => log.actor.id === adminA.id)).toBe(
+        true,
+      );
+
+      const combined = await list({
+        actorSearch: RUN_ID,
+        action: AuditAction.DESACTIVACION,
+      });
+      expect(combined.data.map((log) => log.actor.id)).toEqual([adminB.id]);
+
+      expect((await list({ actorSearch: `nadie-${RUN_ID}` })).meta.total).toBe(
+        0,
+      );
+    });
+
+    it('rechaza una búsqueda de responsable de más de 100 caracteres (400)', () =>
+      http()
+        .get(URL)
+        .query({ actorSearch: 'x'.repeat(101) })
+        .set('Authorization', bearer(adminA))
+        .expect(400));
+
     it('filtra por tipo de entidad', async () => {
       const { data } = await list({
         actorId: adminB.id,

@@ -226,6 +226,7 @@ export interface AuditLogQuery extends PageQuery {
   entityType?: AuditEntityType;
   action?: AuditAction;
   actorId?: string;
+  actorSearch?: string; // nombre, apellido o correo del responsable
   entityId?: string;
   from?: string; // ISO 8601 o YYYY-MM-DD (UTC)
   to?: string;
