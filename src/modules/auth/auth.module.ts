@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { UsersModule } from '../users/users.module.js';
+import { AdministratorsController } from './administrators.controller.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { getJwtExpiresIn, getJwtSecret, JWT_ALGORITHM } from './jwt.config.js';
@@ -25,7 +26,7 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, AdministratorsController],
   providers: [AuthService, JwtStrategy, AuthRateLimiter],
 })
 export class AuthModule {}
