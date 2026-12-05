@@ -236,7 +236,8 @@ export class CatalogsService {
           entityType: CATALOGS[kind].entityType,
           entityId: item.id,
           details: {
-            name, description,
+            name,
+            description,
             before: null,
             after: { name, description, isActive: item.isActive },
           },
