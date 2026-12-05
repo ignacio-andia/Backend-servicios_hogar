@@ -22,7 +22,7 @@ const publicUser: PublicUser = {
 
 describe('AuthService', () => {
   let usersService: Record<
-    'create' | 'findById' | 'findCredentialsByEmail',
+    'create' | 'createAdministrator' | 'findById' | 'findCredentialsByEmail',
     ReturnType<typeof vi.fn>
   >;
   let jwtService: { signAsync: ReturnType<typeof vi.fn> };
@@ -36,6 +36,7 @@ describe('AuthService', () => {
   beforeEach(() => {
     usersService = {
       create: vi.fn().mockResolvedValue(publicUser),
+      createAdministrator: vi.fn().mockResolvedValue(publicUser),
       findById: vi.fn().mockResolvedValue(publicUser),
       findCredentialsByEmail: vi.fn(),
     };
@@ -52,6 +53,24 @@ describe('AuthService', () => {
     passwordHash,
     status,
     roles: [RoleName.CLIENTE],
+  });
+
+  describe('createAdministrator (RF-04)', () => {
+    it('hashea la contraseña inicial y delega en UsersService con el actor', async () => {
+      const result = await service.createAdministrator(USER_ID, {
+        firstName: 'Lucía',
+        lastName: 'Rojas',
+        email: 'lucia@example.com',
+        password: PASSWORD,
+      });
+
+      const [actorId, dto] = usersService.createAdministrator.mock.calls[0];
+      expect(actorId).toBe(USER_ID);
+      expect(dto).not.toHaveProperty('password');
+      expect(dto.passwordHash).not.toBe(PASSWORD);
+      expect(await bcrypt.compare(PASSWORD, dto.passwordHash)).toBe(true);
+      expect(result).toBe(publicUser);
+    });
   });
 
   describe('register', () => {
