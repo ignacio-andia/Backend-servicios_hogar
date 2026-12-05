@@ -1,10 +1,3 @@
-//=========================================================
-// MODIFICADO: integration.e2e-spec.ts
-// Fase B3 (cancelacion): la lista de hooks del pedido incluye
-// 'payments:resumen-cancelacion'. Necesario porque PaymentsModule captura
-// ahora la fotografia economica al cancelar. Regla: sin ese hook registrado
-// una cancelacion no dejaria resumen.
-//=========================================================
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';

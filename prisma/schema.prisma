@@ -1,12 +1,3 @@
-//=========================================================
-// MODIFICADO: schema.prisma
-// Fase B3 (cancelacion): modelo OrderCancellationSummary (tabla
-// order_cancellation_summaries) y sus relaciones inversas en Order y Offer.
-// Necesario para conservar la fotografia economica al cancelar: las tablas
-// actuales son modificables o genericas.
-// Reglas: saldo = total actualizado - anticipos confirmados; la visita va
-// aparte; sin acuerdo los importes son NULL. No cambia modelos existentes.
-//=========================================================
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 

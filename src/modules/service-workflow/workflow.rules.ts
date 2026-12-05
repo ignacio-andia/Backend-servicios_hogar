@@ -1,9 +1,3 @@
-//=========================================================
-// MODIFICADO: workflow.rules.ts
-// Fase B1 (cancelacion): se elimina CANCEL_WORK_REASON_MAX_LENGTH, que
-// duplicaba ORDER_STATUS_REASON_MAX_LENGTH (500). El limite del motivo de
-// cancelacion queda definido una sola vez, en OrdersModule.
-//=========================================================
 // Reglas del ciclo de vida del trabajo (RF-25 a RF-28, RF-34, RF-36).
 // Las marcadas como PENDIENTE no deben cambiarse sin confirmacion del docente.
 

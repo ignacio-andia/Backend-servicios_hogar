@@ -1,9 +1,3 @@
-//=========================================================
-// MODIFICADO: payments.module.ts
-// Fase B3 (cancelacion): declara CancellationSummaryService, que captura la
-// fotografia economica de un pedido cancelado. No cambia dependencias ni
-// exportaciones. Regla: pagos solo registra; no procesa dinero.
-//=========================================================
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../prisma/prisma.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';

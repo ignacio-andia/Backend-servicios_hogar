@@ -1,11 +1,3 @@
-//=========================================================
-// MODIFICADO: orders.rules.ts
-// Fase B1 (cancelacion): se agrega el tipo OrderCancellationKind, que nombra
-// las dos formas de cancelar (sin acuerdo y con acuerdo). Los estados
-// permitidos no cambian: ORDER_CANCELLABLE_STATUSES (RF-18) y
-// ORDER_WORK_CANCELLABLE_STATUSES (RF-34). TERMINADO, EN_RECLAMO, CERRADO,
-// VENCIDO, CANCELADO y SIN_ACUERDO no admiten cancelacion.
-//=========================================================
 import { OrderStatus } from '../../generated/prisma/enums.js';
 
 // Reglas centrales de OrdersModule. Las marcadas como PENDIENTE DE CONFIRMAR

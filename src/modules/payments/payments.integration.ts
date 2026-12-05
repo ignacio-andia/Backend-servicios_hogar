@@ -1,11 +1,3 @@
-//=========================================================
-// MODIFICADO: payments.integration.ts
-// Fase B3 (cancelacion): registra en OrderLifecycleRegistry la captura de la
-// fotografia economica (CancellationSummaryService) al evento CANCELADO.
-// Necesario para guardarla en la misma transaccion de las dos rutas sin crear
-// otro mecanismo de cancelacion ni que OrdersModule dependa de pagos.
-// Regla: sin resumen no hay cancelacion; VENCIDO no genera resumen.
-//=========================================================
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { OfferEventRegistry } from '../offers/offer-events.registry.js';
 import { OffersService } from '../offers/offers.service.js';

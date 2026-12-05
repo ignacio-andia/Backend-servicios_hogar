@@ -1,12 +1,3 @@
-<!--
-//=========================================================
-// MODIFICADO: README.md
-// Fase B4 (cancelacion): documenta la consulta del resumen economico y el
-// saldo de un pedido cancelado. Regla: fotografia sin recalcular; solo se
-// resta el anticipo confirmado.
-//=========================================================
--->
-
 # PaymentsModule (Persona B)
 
 Pagos y constancias (RF-39 a RF-43). **La plataforma no procesa, recibe,
