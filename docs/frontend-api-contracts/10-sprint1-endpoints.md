@@ -174,35 +174,46 @@ declaración no se edita ni se repite."`.
 
 ## Reviews (calificaciones y perfil público)
 
-| #   | Método | Ruta                                    | Acceso                              | Entrada                 | Respuesta                               | Éxito |
-| --- | ------ | --------------------------------------- | ----------------------------------- | ----------------------- | --------------------------------------- | ----- |
-| 103 | POST   | `/api/orders/:orderId/reviews`          | cliente dueño o trabajador asignado | `CreateReviewDto`       | `ReviewView`                            | 201   |
-| 104 | GET    | `/api/orders/:orderId/reviews/mine`     | igual que #103                      | —                       | `MyReviewStatus`                        | 200   |
-| 105 | GET    | `/api/reviews/received`                 | `CLIENTE` o `TRABAJADOR`            | query `page?`, `limit?` | `Paginated<ReviewView>` (solo visibles) | 200   |
-| 106 | GET    | `/api/workers/:workerId/public-profile` | **público**                         | —                       | `PublicWorkerProfileView`               | 200   |
-| 107 | GET    | `/api/workers/:workerId/reviews`        | **público**                         | query `page?`, `limit?` | `Paginated<PublicOpinionView>`          | 200   |
-| 108 | GET    | `/api/admin/reviews`                    | `ADMINISTRADOR`                     | query `page?`, `limit?` | `Paginated<AdminReviewView>`            | 200   |
-| 109 | PATCH  | `/api/admin/reviews/:reviewId/hide`     | `ADMINISTRADOR`                     | sin cuerpo              | `AdminReviewView`                       | 200   |
+| #   | Método | Ruta                                    | Acceso                              | Entrada                                   | Respuesta                               | Éxito |
+| --- | ------ | --------------------------------------- | ----------------------------------- | ----------------------------------------- | --------------------------------------- | ----- |
+| 103 | POST   | `/api/orders/:orderId/reviews`          | cliente dueño o trabajador asignado | `CreateReviewDto`                         | `ReviewView`                            | 201   |
+| 104 | GET    | `/api/orders/:orderId/reviews/mine`     | igual que #103                      | —                                         | `MyReviewStatus`                        | 200   |
+| 105 | GET    | `/api/reviews/received`                 | `CLIENTE` o `TRABAJADOR`            | query `page?`, `limit?`                   | `Paginated<ReviewView>` (solo visibles) | 200   |
+| 106 | GET    | `/api/workers/:workerId/public-profile` | **público**                         | —                                         | `PublicWorkerProfileView`               | 200   |
+| 107 | GET    | `/api/workers/:workerId/reviews`        | **público**                         | query `page?`, `limit?`                   | `Paginated<PublicOpinionView>`          | 200   |
+| 108 | GET    | `/api/admin/reviews`                    | `ADMINISTRADOR`                     | query `page?`, `limit?`, `pendingReview?` | `Paginated<AdminReviewView>`            | 200   |
+| 109 | PATCH  | `/api/admin/reviews/:reviewId/hide`     | `ADMINISTRADOR`                     | sin cuerpo                                | `AdminReviewView`                       | 200   |
+| 120 | PATCH  | `/api/admin/reviews/:reviewId/keep`     | `ADMINISTRADOR`                     | sin cuerpo                                | `AdminReviewView`                       | 200   |
 
 - `page` ≥ 1 (1); `limit` de 1 a 50 (10).
 - `CreateReviewDto`: `rating` entero de 1 a 5 (número, obligatorio); `comment`
   opcional, ≤ 1000, `""` equivale a ausente.
 - Los estados que habilitan calificar salen de `REVIEWS_ELIGIBLE_STATUSES`.
-  **Sin esa variable las calificaciones están deshabilitadas**: #103 responde 409
-  `"Las calificaciones todavía no están habilitadas."`.
+  **Sin valor se usan `TERMINADO` y `CERRADO`** (CU-45); en otro estado #103
+  responde 409 `"Solo se puede calificar un trabajo terminado."`.
+- Lenguaje ofensivo (RF-44 A1): si el comentario tiene alguna palabra de la
+  lista de `review-moderation.ts`, la calificación se guarda **marcada**
+  (`pendingReview: true`) y sigue visible hasta que un administrador la revise:
+  #120 la mantiene visible y #109 la oculta. Las dos acciones quedan en la
+  bitácora (`CALIFICACION`, `APROBACION` o `DESACTIVACION`).
+- #108 con `pendingReview=true`: solo las marcadas sin revisar y visibles, de la
+  más antigua a la más reciente; sin el filtro, todas, de la más reciente a la
+  más antigua.
 - Errores: #103 y #104 404 `"El pedido no existe"`; #103 409 estado no
   habilitado, `"El pedido no tiene otra parte a la que calificar."` o `"Ya
 calificó este pedido."`; #106 y #107 404 `"El trabajador no existe"` si no es
-  un trabajador aprobado y activo; #109 404 `"La calificación no existe"` (ocultar
-  una ya oculta es idempotente).
+  un trabajador aprobado y activo; #109 y #120 404 `"La calificación no existe"`
+  (ocultar una ya oculta y mantener una ya revisada son idempotentes); #120 409
+  si no está marcada o ya está oculta; #108 400 si `pendingReview` no es `true`
+  o `false`.
 
-| Modelo                    | Campos                                                                                                                                                                                                                       |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ReviewView`              | `id`, `orderId`, `authorRole`, `rating`, `comment \| null`, `createdAt`, `hidden`                                                                                                                                            |
-| `MyReviewStatus`          | `orderId`, `canReview`, `reason \| null`, `alreadyReviewed`, `review: ReviewView \| null`                                                                                                                                    |
-| `PublicWorkerProfileView` | `profile: { workerId, firstName, lastName, yearsOfExperience, description \| null, zone: CatalogRef \| null, specialties: CatalogRef[] }`, `rating: { average \| null, count, message \| null }`, `recentOpinions` (hasta 5) |
-| `PublicOpinionView`       | `id`, `rating`, `comment \| null`, `createdAt`, `author` (nombre e inicial, p. ej. `"María P."`)                                                                                                                             |
-| `AdminReviewView`         | `ReviewView` más `authorId`, `targetId`, `hiddenAt \| null`, `hiddenById \| null`                                                                                                                                            |
+| Modelo                    | Campos                                                                                                                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ReviewView`              | `id`, `orderId`, `authorRole`, `rating`, `comment \| null`, `createdAt`, `hidden`, `pendingReview` (marcada por lenguaje ofensivo y sin revisar)                                                                                            |
+| `MyReviewStatus`          | `orderId`, `canReview`, `reason \| null`, `alreadyReviewed`, `review: ReviewView \| null`                                                                                                                                                   |
+| `PublicWorkerProfileView` | `profile: { workerId, firstName, lastName, yearsOfExperience, description \| null, zone: CatalogRef \| null, specialties: CatalogRef[] }`, `rating: { average \| null, count, message \| null }`, `recentOpinions` (hasta 5)                |
+| `PublicOpinionView`       | `id`, `rating`, `comment \| null`, `createdAt`, `author` (nombre e inicial, p. ej. `"María P."`)                                                                                                                                            |
+| `AdminReviewView`         | `ReviewView` más `authorId`, `targetId`, `author` y `target` (`{ id, firstName, lastName }`), `hiddenAt \| null`, `hiddenById \| null`, `flaggedTerms: string[]`, `flaggedAt \| null`, `flagReviewedAt \| null`, `flagReviewedById \| null` |
 
 El perfil público solo promedia y muestra opiniones **de clientes** no ocultas.
 

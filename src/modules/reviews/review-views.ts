@@ -17,6 +17,11 @@ export interface ReviewView {
   createdAt: Date;
   /** Oculta por un administrador (RF-46 A1); no cuenta en el promedio. */
   hidden: boolean;
+  /**
+   * El comentario tiene lenguaje ofensivo y espera la revision de un
+   * administrador (RF-44 A1). Mientras tanto sigue visible.
+   */
+  pendingReview: boolean;
 }
 
 /** Opinion visible en el perfil del trabajador. */
@@ -64,11 +69,24 @@ export interface MyReviewStatus {
   review: ReviewView | null;
 }
 
+export interface ReviewPerson {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
+
 export interface AdminReviewView extends ReviewView {
   authorId: string;
   targetId: string;
+  author: ReviewPerson;
+  target: ReviewPerson;
   hiddenAt: Date | null;
   hiddenById: string | null;
+  /** Palabras ofensivas encontradas al crearla (vacio si no tiene). */
+  flaggedTerms: string[];
+  flaggedAt: Date | null;
+  flagReviewedAt: Date | null;
+  flagReviewedById: string | null;
 }
 
 export function authorLabel(firstName: string, lastName: string): string {

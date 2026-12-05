@@ -243,6 +243,7 @@ Reglas completas, estados y ejemplos: [`src/modules/offers/README.md`](../../src
 | 107 | GET    | `/api/workers/:workerId/reviews`        | ✅     | [10](10-sprint1-endpoints.md) |
 | 108 | GET    | `/api/admin/reviews`                    | ✅     | [10](10-sprint1-endpoints.md) |
 | 109 | PATCH  | `/api/admin/reviews/:reviewId/hide`     | ✅     | [10](10-sprint1-endpoints.md) |
+| 120 | PATCH  | `/api/admin/reviews/:reviewId/keep`     | ✅     | [10](10-sprint1-endpoints.md) |
 | 114 | GET    | `/api/workers/search`                   | ✅     | [10](10-sprint1-endpoints.md) |
 
 ## AgendaModule

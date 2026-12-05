@@ -5,17 +5,22 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import {
+  AuditAction,
+  AuditEntityType,
   NotificationResourceType,
   NotificationType,
   RoleName,
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersService, lockOrder } from '../orders/orders.service.js';
 import { WorkflowQueryService } from '../service-workflow/workflow-query.service.js';
 import { WorkerProfileService } from '../worker-profile/worker-profile.service.js';
 import { CreateReviewDto } from './dto/create-review.dto.js';
+import type { ListAdminReviewsQueryDto } from './dto/review-queries.dto.js';
 import type { SearchWorkersQueryDto } from './dto/search-workers-query.dto.js';
+import { findOffensiveTerms } from './review-moderation.js';
 import { resolveReviewTarget, summarizeRatings } from './review-rules.js';
 import {
   type AdminReviewView,
@@ -47,6 +52,8 @@ const REVIEW_SELECT = {
   comment: true,
   createdAt: true,
   hiddenAt: true,
+  flaggedAt: true,
+  flagReviewedAt: true,
 } satisfies Prisma.ReviewSelect;
 
 type ReviewRecord = Prisma.ReviewGetPayload<{ select: typeof REVIEW_SELECT }>;
@@ -59,14 +66,68 @@ const toReviewView = (review: ReviewRecord): ReviewView => ({
   comment: review.comment,
   createdAt: review.createdAt,
   hidden: review.hiddenAt !== null,
+  pendingReview:
+    review.flaggedAt !== null &&
+    review.flagReviewedAt === null &&
+    review.hiddenAt === null,
 });
+
+const PERSON_SELECT = {
+  select: { id: true, firstName: true, lastName: true },
+} as const;
+
+const ADMIN_REVIEW_SELECT = {
+  ...REVIEW_SELECT,
+  authorId: true,
+  targetId: true,
+  hiddenById: true,
+  flaggedTerms: true,
+  flagReviewedById: true,
+  author: PERSON_SELECT,
+  target: PERSON_SELECT,
+} satisfies Prisma.ReviewSelect;
+
+type AdminReviewRecord = Prisma.ReviewGetPayload<{
+  select: typeof ADMIN_REVIEW_SELECT;
+}>;
+
+const toAdminReviewView = (review: AdminReviewRecord): AdminReviewView => ({
+  ...toReviewView(review),
+  authorId: review.authorId,
+  targetId: review.targetId,
+  author: review.author,
+  target: review.target,
+  hiddenAt: review.hiddenAt,
+  hiddenById: review.hiddenById,
+  flaggedTerms: review.flaggedTerms,
+  flaggedAt: review.flaggedAt,
+  flagReviewedAt: review.flagReviewedAt,
+  flagReviewedById: review.flagReviewedById,
+});
+
+/** Marcadas por lenguaje ofensivo que nadie reviso y siguen visibles (RF-44 A1). */
+const PENDING_REVIEW_WHERE = {
+  flaggedAt: { not: null },
+  flagReviewedAt: null,
+  hiddenAt: null,
+} satisfies Prisma.ReviewWhereInput;
+
+const REVIEW_NOT_FOUND = 'La calificación no existe';
+const NOT_FLAGGED_MESSAGE =
+  'La calificación no está marcada para revisión: no hay nada que revisar.';
+const ALREADY_HIDDEN_MESSAGE =
+  'La calificación ya está oculta: no se puede mantener visible.';
 
 /**
  * Calificaciones mutuas (RF-44 a RF-46). Reglas inmutables: solo el cliente y
  * el trabajador asignado califican, a la otra parte, una vez por pedido (la BD
  * lo respalda con un indice unico y un CHECK de autocalificacion). Que estados
  * del pedido habilitan calificar lo decide la politica configurable
- * (ReviewsConfig); aqui no se asume ninguno.
+ * (ReviewsConfig: por defecto TERMINADO y CERRADO).
+ *
+ * Moderacion (RF-44 A1 y RF-46 A1): un comentario con lenguaje ofensivo se
+ * guarda marcado para revision; el administrador lo mantiene visible o lo
+ * oculta, y las dos acciones quedan en la bitacora (RF-53).
  *
  * Privacidad: las vistas publicas solo muestran puntaje, comentario, fecha y el
  * nombre con la inicial del apellido del autor, nunca ids, correo ni telefono.
@@ -81,6 +142,7 @@ export class ReviewsService {
     private readonly notifications: NotificationsService,
     private readonly config: ReviewsConfig,
     private readonly workflow: WorkflowQueryService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Califica a la otra parte del pedido (RF-44, RF-45). */
@@ -111,6 +173,8 @@ export class ReviewsService {
         if (await this.workflow.hasRejectedBudget(orderId, tx)) {
           throw new ConflictException(UNFINISHED_WORK_MESSAGE);
         }
+        // RF-44 A1: con lenguaje ofensivo se guarda marcada para revision.
+        const flaggedTerms = findOffensiveTerms(dto.comment);
         const review = await tx.review.create({
           data: {
             orderId,
@@ -119,6 +183,8 @@ export class ReviewsService {
             authorRole,
             rating: dto.rating,
             comment: dto.comment ?? null,
+            flaggedTerms,
+            flaggedAt: flaggedTerms.length > 0 ? new Date() : null,
           },
           select: REVIEW_SELECT,
         });
@@ -340,76 +406,156 @@ export class ReviewsService {
   // Moderacion (RF-46 A1)
   // ---------------------------------------------------------------------
 
-  async listForAdmin(
-    page: number,
-    limit: number,
-  ): Promise<Paginated<AdminReviewView>> {
+  /**
+   * Todas las calificaciones, de la mas reciente a la mas antigua; con
+   * `pendingReview` solo las marcadas sin revisar, de la mas antigua a la mas
+   * reciente (la bandeja de revision).
+   */
+  async listForAdmin({
+    page,
+    limit,
+    pendingReview,
+  }: ListAdminReviewsQueryDto): Promise<Paginated<AdminReviewView>> {
+    const where: Prisma.ReviewWhereInput = pendingReview
+      ? PENDING_REVIEW_WHERE
+      : {};
+    const direction = pendingReview ? 'asc' : 'desc';
     const [reviews, total] = await this.prisma.$transaction([
       this.prisma.review.findMany({
-        select: {
-          ...REVIEW_SELECT,
-          authorId: true,
-          targetId: true,
-          hiddenById: true,
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        where,
+        select: ADMIN_REVIEW_SELECT,
+        orderBy: [{ createdAt: direction }, { id: direction }],
         skip: (page - 1) * limit,
         take: limit,
       }),
-      this.prisma.review.count(),
+      this.prisma.review.count({ where }),
     ]);
-    return paginated(
-      reviews.map((review) => ({
-        ...toReviewView(review),
-        authorId: review.authorId,
-        targetId: review.targetId,
-        hiddenAt: review.hiddenAt,
-        hiddenById: review.hiddenById,
-      })),
-      page,
-      limit,
-      total,
-    );
+    return paginated(reviews.map(toAdminReviewView), page, limit, total);
   }
 
   /**
    * El administrador oculta una opinion que incumple las reglas: no se borra,
-   * deja de mostrarse y el promedio se recalcula sin ella. Ocultar una ya
-   * oculta es idempotente (conserva quien y cuando).
+   * deja de mostrarse y el promedio se recalcula sin ella. Si estaba marcada,
+   * su marca queda revisada. Ocultar una ya oculta es idempotente (conserva
+   * quien y cuando, y no repite el registro en la bitacora).
    */
   async hide(adminId: string, reviewId: string): Promise<AdminReviewView> {
     return this.prisma.$transaction(async (tx) => {
-      const review = await tx.review.findUnique({
-        where: { id: reviewId },
-        select: { id: true, hiddenAt: true },
-      });
-      if (!review) {
-        throw new NotFoundException('La calificación no existe');
-      }
+      const review = await lockReview(tx, reviewId);
       if (review.hiddenAt === null) {
+        const now = new Date();
+        const resolvesFlag =
+          review.flaggedAt !== null && review.flagReviewedAt === null;
         await tx.review.update({
           where: { id: reviewId },
-          data: { hiddenAt: new Date(), hiddenById: adminId },
+          data: {
+            hiddenAt: now,
+            hiddenById: adminId,
+            ...(resolvesFlag
+              ? { flagReviewedAt: now, flagReviewedById: adminId }
+              : {}),
+          },
         });
+        await this.audit.record(
+          {
+            actorId: adminId,
+            action: AuditAction.DESACTIVACION,
+            entityType: AuditEntityType.CALIFICACION,
+            entityId: reviewId,
+            details: moderationDetails(review, 'Ocultada'),
+          },
+          tx,
+        );
       }
-      const updated = await tx.review.findUniqueOrThrow({
-        where: { id: reviewId },
-        select: {
-          ...REVIEW_SELECT,
-          authorId: true,
-          targetId: true,
-          hiddenById: true,
-        },
-      });
-      return {
-        ...toReviewView(updated),
-        authorId: updated.authorId,
-        targetId: updated.targetId,
-        hiddenAt: updated.hiddenAt,
-        hiddenById: updated.hiddenById,
-      };
+      return this.findForAdmin(tx, reviewId);
     });
   }
+
+  /**
+   * El administrador revisa una calificacion marcada por lenguaje ofensivo y
+   * decide mantenerla visible (RF-44 A1). Sale de la bandeja de revision y
+   * queda en la bitacora. Repetirlo es idempotente.
+   */
+  async keep(adminId: string, reviewId: string): Promise<AdminReviewView> {
+    return this.prisma.$transaction(async (tx) => {
+      const review = await lockReview(tx, reviewId);
+      if (review.flaggedAt === null) {
+        throw new ConflictException(NOT_FLAGGED_MESSAGE);
+      }
+      if (review.hiddenAt !== null) {
+        throw new ConflictException(ALREADY_HIDDEN_MESSAGE);
+      }
+      if (review.flagReviewedAt === null) {
+        await tx.review.update({
+          where: { id: reviewId },
+          data: { flagReviewedAt: new Date(), flagReviewedById: adminId },
+        });
+        await this.audit.record(
+          {
+            actorId: adminId,
+            action: AuditAction.APROBACION,
+            entityType: AuditEntityType.CALIFICACION,
+            entityId: reviewId,
+            details: moderationDetails(review, 'Se mantiene visible'),
+          },
+          tx,
+        );
+      }
+      return this.findForAdmin(tx, reviewId);
+    });
+  }
+
+  private async findForAdmin(db: Db, reviewId: string) {
+    return toAdminReviewView(
+      await db.review.findUniqueOrThrow({
+        where: { id: reviewId },
+        select: ADMIN_REVIEW_SELECT,
+      }),
+    );
+  }
+}
+
+interface LockedReview {
+  id: string;
+  rating: number;
+  hiddenAt: Date | null;
+  flaggedTerms: string[];
+  flaggedAt: Date | null;
+  flagReviewedAt: Date | null;
+}
+
+/**
+ * Bloquea la fila de la calificacion hasta el fin de la transaccion: dos
+ * administradores no pueden ocultarla y mantenerla a la vez.
+ */
+async function lockReview(tx: Db, reviewId: string): Promise<LockedReview> {
+  const [review] = await tx.$queryRaw<LockedReview[]>`
+    SELECT "id", "rating",
+           "hidden_at" AS "hiddenAt",
+           "flagged_terms" AS "flaggedTerms",
+           "flagged_at" AS "flaggedAt",
+           "flag_reviewed_at" AS "flagReviewedAt"
+      FROM "reviews"
+     WHERE "id" = ${reviewId}::uuid
+       FOR UPDATE`;
+  if (!review) {
+    throw new NotFoundException(REVIEW_NOT_FOUND);
+  }
+  return review;
+}
+
+/** Lo que queda en la bitacora de una decision de moderacion. */
+function moderationDetails(
+  review: LockedReview,
+  decision: string,
+): Prisma.InputJsonValue {
+  return {
+    decision,
+    rating: review.rating,
+    ...(review.flaggedTerms.length > 0
+      ? { flaggedTerms: review.flaggedTerms }
+      : {}),
+  };
 }
 
 function isParticipant(
