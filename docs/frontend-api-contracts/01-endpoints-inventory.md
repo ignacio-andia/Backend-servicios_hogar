@@ -98,7 +98,7 @@ No existe reactivación ni borrado de catálogos. Crear, editar y desactivar que
 
 | #   | Método | Ruta              | Estado | Acceso | Params / Query                                                                                      | Entrada                 | Respuesta             | Códigos            | Errores de negocio                                         |
 | --- | ------ | ----------------- | ------ | ------ | --------------------------------------------------------------------------------------------------- | ----------------------- | --------------------- | ------------------ | ---------------------------------------------------------- |
-| 22  | GET    | `/api/audit-logs` | ✅     | Admin  | Query: `entityType?`, `action?`, `actorId?`, `entityId?`, `from?`, `to?`, `page?`, `limit?` (≤ 100) | `ListAuditLogsQueryDto` | `Paginated<AuditLog>` | 200, 400, 401, 403 | 400 `"La fecha inicial no puede ser posterior a la final"` |
+| 22  | GET    | `/api/audit-logs` | ✅     | Admin  | Query: `entityType?`, `action?`, `actorId?`, `actorSearch?`, `entityId?`, `from?`, `to?`, `page?`, `limit?` (≤ 100) | `ListAuditLogsQueryDto` | `Paginated<AuditLog>` | 200, 400, 401, 403 | 400 `"La fecha inicial no puede ser posterior a la final"` |
 
 ## WorkerProfileModule (`/api/worker-profile`)
 

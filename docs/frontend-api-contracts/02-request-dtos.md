@@ -152,6 +152,7 @@ Hay que enviar al menos una propiedad (400). Si no hay cambios reales, responde 
 | `entityType` | `AuditEntityType` | Omitible | `CATEGORIA_SERVICIO`, `ZONA`, `PERFIL_TRABAJADOR`, `SOLICITUD_CAMBIO_ZONA` |
 | `action` | `AuditAction` | Omitible | `CREACION`, `EDICION`, `DESACTIVACION`, `CAMBIO_ESTADO`, `APROBACION`, `RECHAZO` |
 | `actorId` | string | Omitible | UUID del administrador |
+| `actorSearch` | string | Omitible | Hasta 100 caracteres. Cada palabra debe aparecer en el nombre, el apellido o el correo del administrador responsable, sin distinguir mayúsculas |
 | `entityId` | string | Omitible | UUID del registro afectado |
 | `from` | string | Omitible | ISO 8601 estricto. Una fecha sin hora (`2026-11-01`) se interpreta en UTC; es inclusiva |
 | `to` | string | Omitible | ISO 8601. Una fecha sin hora incluye **todo ese día** (UTC); con hora es inclusiva |

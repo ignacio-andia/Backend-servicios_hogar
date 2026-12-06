@@ -1,10 +1,3 @@
-//=========================================================
-// MODIFICADO: orders.e2e-spec.ts
-// Fase B1 (cancelacion): las llamadas que cancelan un pedido sin acuerdo
-// envian el motivo, ahora obligatorio (decision D1).
-// La prueba del motivo opcional se reemplaza por la del motivo obligatorio en
-// las dos rutas: 400 sin cambios en la base y, con motivo, historial real.
-//=========================================================
 import { randomUUID } from 'node:crypto';
 import { access, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

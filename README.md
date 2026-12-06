@@ -511,10 +511,12 @@ Las rutas son iguales para categorías y zonas: cambia `categories` por `zones`.
   - `entityType`: `CATEGORIA_SERVICIO`, `ZONA`, `PERFIL_TRABAJADOR`, `SOLICITUD_CAMBIO_ZONA`, `RECLAMO` o `USUARIO`.
   - `action`: `CREACION`, `EDICION`, `DESACTIVACION`, `CAMBIO_ESTADO`, `APROBACION`, `RECHAZO`, `CONSULTA_DOCUMENTOS`, `VISUALIZACION_DOCUMENTO` o `DESCARGA_DOCUMENTO`. Las tres últimas registran el acceso de un administrador a los documentos de un trabajador (`entityId` es el id del perfil).
   - `actorId`: UUID del administrador.
+  - `actorSearch`: busca al administrador responsable por nombre, apellido o correo (hasta 100 caracteres). Cada palabra debe aparecer en alguno de los tres campos, sin distinguir mayúsculas.
   - `entityId`: UUID del registro afectado.
   - `from` y `to`: fechas ISO 8601. Una fecha sin hora se interpreta en UTC, y en `to` incluye todo ese día.
   - `page` y `limit`: `limit` admite un máximo de 100.
 - **Reclamos y cuentas:** cada revisión y decisión de un reclamo (`RECLAMO`, con `{ orderId, fromStatus, toStatus }`, sin el texto del reclamo ni de la decisión) y cada cambio de estado de una cuenta hecho por un administrador (`USUARIO`, con `{ fromStatus, toStatus }`). La baja que un usuario hace de su propia cuenta no es una acción administrativa y no se registra.
+- **Valores anteriores y posteriores:** las ediciones guardan `before` y `after` solo con los campos que cambiaron. Así quedan la creación y la desactivación de categorías y zonas (`before: null` al crear; `isActive` al desactivar) y la edición de los datos de otra cuenta por un administrador (`USUARIO`, `EDICION`, con `operation: "EDICION_CUENTA"` y `firstName`, `lastName` o `phone`). Editar la propia cuenta no se registra. Cada operación bloquea la fila (`FOR UPDATE`) y escribe la bitácora en la misma transacción.
 - **Respuesta:** `{ data: [{ id, action, entityType, entityId, details, createdAt, actor: { id, firstName, lastName, email } }], meta: { page, limit, total, totalPages } }`.
 - **Inmutabilidad:** no hay endpoints para editar ni borrar. Además, PostgreSQL rechaza `UPDATE`, `DELETE` y `TRUNCATE` sobre `admin_audit_logs` mediante un trigger.
 

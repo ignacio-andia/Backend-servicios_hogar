@@ -1,10 +1,3 @@
-//=========================================================
-// MODIFICADO: payments.controller.ts
-// Fase B4 (cancelacion): ruta GET orders/:orderId/cancellation-summary.
-// Necesaria para consultar la fotografia economica guardada al cancelar.
-// Regla: mismos accesos que la consulta de pagos (cliente dueno, trabajador
-// asignado o administrador); solo lectura.
-//=========================================================
 import {
   Body,
   Controller,

@@ -1,21 +1,3 @@
-//=========================================================
-// MODIFICADO: orders.service.ts
-// Fase B1 (cancelacion): cancel() (RF-18) y cancelAgreedWork() (RF-34) dejan
-// de repetir la logica y delegan en un unico metodo privado, cancelOrder().
-// Reglas centralizadas: motivo obligatorio (requireCancellationReason), solo
-// el cliente propietario (404 para el resto) y estados permitidos por forma de
-// cancelar (assertCancellable). Se mantienen las dos rutas y su diferencia:
-// sin acuerdo se limpian fotos y direccion; con acuerdo se conservan.
-//=========================================================
-//=========================================================
-// MODIFICADO: orders.service.ts
-// Fase B5 (cancelacion): cancelOrder() decide el vencimiento DESPUES de
-// bloquear el pedido y con clock_timestamp() (statusAfterLock). Corrige una
-// condicion de carrera: un pedido que vencia mientras la solicitud esperaba
-// el bloqueo se cancelaba, porque se comparaba con now() (inicio de la
-// transaccion). Regla: un pedido vencido ya no se cancela (409, sin cambios).
-// No cambia lockOrder() ni las demas operaciones que lo usan.
-//=========================================================
 import {
   BadRequestException,
   ConflictException,

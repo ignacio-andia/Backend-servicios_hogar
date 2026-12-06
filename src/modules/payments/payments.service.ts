@@ -1,11 +1,3 @@
-//=========================================================
-// MODIFICADO: payments.service.ts
-// Fase B4 (cancelacion): nueva consulta getCancellationSummary() y saldo de
-// los pedidos cancelados en getOverview(). Necesario porque la consulta de
-// pagos restaba el 25 % esperado aunque nadie lo hubiera confirmado.
-// Regla: en un pedido cancelado manda la fotografia; solo se resta el anticipo
-// confirmado. Los demas estados no cambian.
-//=========================================================
 import {
   BadRequestException,
   ConflictException,

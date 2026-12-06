@@ -1,8 +1,3 @@
-//=========================================================
-// MODIFICADO: payments-reviews.e2e-spec.ts
-// Fase B1 (cancelacion): las llamadas que cancelan un pedido sin acuerdo
-// envian el motivo, ahora obligatorio (decision D1).
-//=========================================================
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
