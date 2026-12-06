@@ -9,6 +9,7 @@ import { OrdersModule } from '../orders/orders.module.js';
 import { ServiceWorkflowModule } from '../service-workflow/service-workflow.module.js';
 import { ClaimsInvariantHooks } from './claims-invariants.hooks.js';
 import { ClaimImagesService } from './claim-images.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import {
   CLAIM_IMAGES_TECHNICAL_CEILING,
   ClaimsConfig,
@@ -26,6 +27,7 @@ import { ClaimsService } from './claims.service.js';
   imports: [
     PrismaModule,
     AuditModule,
+    NotificationsModule,
     StorageModule,
     OrdersModule,
     ServiceWorkflowModule,

@@ -14,6 +14,7 @@ import {
   AuditAction,
   AuditEntityType,
 } from '../../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { UploadedImageFile } from '../orders/images/order-image.processor.js';
@@ -45,6 +46,8 @@ import {
 } from './claim-views.js';
 import { ClaimsConfig } from './claims.config.js';
 import {
+  assigneeToNotify,
+  assignmentNotification,
   defaultDueAt,
   dueAtError,
   isOverdue,
@@ -103,6 +106,7 @@ export class ClaimsService {
     private readonly images: ClaimImagesService,
     private readonly settings: ClaimsConfig,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -511,6 +515,16 @@ export class ClaimsService {
         },
         tx,
       );
+      
+      // RN-9: aviso al nuevo responsable, en la misma transaccion.
+      const notifyTo = assigneeToNotify(claim.assignedToId, assignedToId, adminId);
+      if (notifyTo !== null) {
+        await this.notifications.create(
+          notifyTo,
+          assignmentNotification(claimId, dto.priority),
+          tx,
+        );
+      }
     });
     return this.getForAdmin(claimId);
   }

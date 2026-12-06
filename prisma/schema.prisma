@@ -653,6 +653,8 @@ enum NotificationType {
   RECLAMO_PRESENTADO
   RECLAMO_EN_REVISION
   RECLAMO_RESUELTO
+  /// Para el administrador al que se le asigna un reclamo (priorizacion).
+  RECLAMO_ASIGNADO
   /// Pagos y calificaciones (PaymentsModule / ReviewsModule).
   PAGO_DECLARADO
   PAGO_CON_DIFERENCIA
