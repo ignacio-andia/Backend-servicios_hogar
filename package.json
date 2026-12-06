@@ -15,6 +15,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "admin:create-first": "nest build && node dist/cli/create-first-admin.js",
+    "datos:prueba": "node scripts/cargar-datos-prueba.mjs",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",
