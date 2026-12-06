@@ -1,10 +1,3 @@
-<!--
-//=========================================================
-// MODIFICADO: 07-angular-types.md
-// Fase B4 (cancelacion): #116 se documenta en 10, como el resto desde #82.
-//=========================================================
--->
-
 # 07. Tipos TypeScript propuestos para Angular
 
 > **Propuesta.** Estos tipos reproducen **exactamente** los contratos documentados en 02 y 03: mismos nombres de campo, mismos tipos y misma nulabilidad. No agregan propiedades. Los nombres de las interfaces son sugerencias; los de los **campos** no se pueden cambiar.

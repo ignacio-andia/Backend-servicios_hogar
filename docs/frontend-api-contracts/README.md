@@ -1,23 +1,16 @@
-<!--
-//=========================================================
-// MODIFICADO: README.md
-// Fase B4 (cancelacion): el indice cuenta tambien la consulta #116.
-//=========================================================
--->
-
 # Contratos API para el frontend (Angular 22)
 
 Documentación técnica de los contratos **reales** entre el backend NestJS de Servicios Hogar y el frontend Angular. Se obtuvo leyendo el código: controllers, services, DTOs, guards, filtros, configuración global y esquema Prisma. Cada respuesta se comprobó siguiendo el flujo controller → service → objeto devuelto, no a partir del esquema Prisma.
 
 > **Fuente de verdad:** el código del backend. Si esta documentación y el código difieren, manda el código y hay que actualizar este documento.
 >
-> **Versión inspeccionada:** rama `integration/sprint-1` con sus cambios locales de integración (ver [09](09-gaps-and-pending-contracts.md), A2). Los #1–#81 se documentaron con las correcciones de cierre de T4; los #82–#115 (Sprint 1) se añadieron en [10](10-sprint1-endpoints.md).
+> **Versión inspeccionada:** `main` del backend con los PR del examen final integrados (recomendación, cancelación con resumen económico, auditoría, calificaciones, gestión de usuarios y priorización de reclamos). Los #1–#81 se documentaron con las correcciones de cierre de T4; los #82–#116 y #120, en [10](10-sprint1-endpoints.md); la recomendación, en [11](11-worker-recommendations.md).
 
 ## Índice
 
 | Archivo                                                              | Contenido                                                                                |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [01-endpoints-inventory.md](01-endpoints-inventory.md)               | Inventario completo de los 116 endpoints existentes                                      |
+| [01-endpoints-inventory.md](01-endpoints-inventory.md)               | Inventario completo de los 125 endpoints existentes                                      |
 | [02-request-dtos.md](02-request-dtos.md)                             | DTOs de entrada, validaciones y ejemplos                                                 |
 | [03-response-models.md](03-response-models.md)                       | Modelos de respuesta reales y ejemplos JSON                                              |
 | [04-enums-and-states.md](04-enums-and-states.md)                     | Enumeraciones, estados y transiciones comprobadas                                        |
@@ -26,7 +19,8 @@ Documentación técnica de los contratos **reales** entre el backend NestJS de S
 | [07-angular-types.md](07-angular-types.md)                           | Interfaces TypeScript propuestas para #1–#81 y enumeraciones compartidas; #82–#116 en 10 |
 | [08-feature-mapping.md](08-feature-mapping.md)                       | Correspondencia con los 12 módulos funcionales (RF-01 a RF-56)                           |
 | [09-gaps-and-pending-contracts.md](09-gaps-and-pending-contracts.md) | Faltantes, inconsistencias y contratos pendientes                                        |
-| [10-sprint1-endpoints.md](10-sprint1-endpoints.md)                   | Flujo del trabajo, reclamos, pagos, calificaciones, agenda y seguimiento (#82–#116)      |
+| [10-sprint1-endpoints.md](10-sprint1-endpoints.md)                   | Flujo del trabajo, reclamos, pagos, calificaciones, agenda y seguimiento (#82–#116, #120) |
+| [11-worker-recommendations.md](11-worker-recommendations.md)         | Recomendación de trabajadores y sus criterios (#117–#119, #122)                          |
 
 ## Cómo usar esta documentación
 

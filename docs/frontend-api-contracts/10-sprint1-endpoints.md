@@ -1,13 +1,3 @@
-<!--
-//=========================================================
-// MODIFICADO: 10-sprint1-endpoints.md
-// Fase B4 (cancelacion): contrato de #116 (resumen economico de cancelacion)
-// y saldo de #99 en pedidos cancelados. Necesario porque el frontend necesita
-// la respuesta real. Regla: la fotografia no se recalcula y solo se resta el
-// anticipo confirmado.
-//=========================================================
--->
-
 # 10. Flujo del trabajo, reclamos, pagos, calificaciones, agenda y seguimiento
 
 Contratos de **35 endpoints** (#82 a #116): los del Sprint 1 y la consulta del

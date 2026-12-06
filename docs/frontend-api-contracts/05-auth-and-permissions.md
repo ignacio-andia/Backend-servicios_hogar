@@ -1,11 +1,3 @@
-<!--
-//=========================================================
-// MODIFICADO: 05-auth-and-permissions.md
-// Fase B4 (cancelacion): permisos de #116. Regla: los mismos de la consulta de
-// pagos; sin acuerdo no hay trabajador con acceso.
-//=========================================================
--->
-
 # 05. Autenticación, autorización y visibilidad de datos
 
 ## Autenticación

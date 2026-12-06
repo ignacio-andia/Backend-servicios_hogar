@@ -130,7 +130,7 @@ Transiciones implementadas (`ORDER_TRANSITIONS`):
 | `EN_RECLAMO`                                                                                             | `CERRADO`                                      | Decisión del administrador                                                                                             | ✅ #98     |
 | `ACORDADO`, `ANTICIPO_REGISTRADO`, `VISITA_REALIZADA`, `PRESUPUESTO_ADICIONAL_PENDIENTE`, `EN_EJECUCION` | `CANCELADO`                                    | Cancelar trabajo (cliente)                                                                                             | ✅ #90     |
 
-**Sin implementar** (pendiente del docente): `SIN_ACUERDO` y la salida de `PRESUPUESTO_ADICIONAL_PENDIENTE` por rechazo del adicional.
+**Sin implementar** (pendiente del docente): `SIN_ACUERDO`. La salida de `PRESUPUESTO_ADICIONAL_PENDIENTE` por rechazo del adicional sí existe (#113).
 
 Todo cambio de estado queda en `order_status_history`. Se consulta en la línea de tiempo (#112) y en el detalle administrativo (#68).
 
@@ -237,7 +237,7 @@ Quien provoca el hecho no recibe su propio aviso en los de pedido y ofertas.
 
 | Enum                     | Valores                                                            | Notas                                                                                                                                          |
 | ------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AdditionalBudgetStatus` | `PENDIENTE`, `ACEPTADO`, `RECHAZADO`, `SIN_EFECTO_POR_CANCELACION` | `RECHAZADO` no lo escribe nadie todavía. `SIN_EFECTO_POR_CANCELACION`: se canceló el trabajo con el adicional pendiente; ya no puede aceptarse |
+| `AdditionalBudgetStatus` | `PENDIENTE`, `ACEPTADO`, `RECHAZADO`, `SIN_EFECTO_POR_CANCELACION` | `RECHAZADO`: el cliente rechazó el adicional (#113). `SIN_EFECTO_POR_CANCELACION`: se canceló el trabajo con el adicional pendiente; ya no puede aceptarse |
 | `ClaimStatus`            | `ABIERTO`, `EN_REVISION`, `RESUELTO`                               |                                                                                                                                                |
 | `PaymentConcept`         | `VISITA`, `ANTICIPO`, `SALDO`                                      |                                                                                                                                                |
 | `PaymentMethod`          | `EFECTIVO`, `QR`                                                   | La visita solo en efectivo                                                                                                                     |
