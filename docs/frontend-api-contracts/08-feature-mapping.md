@@ -122,7 +122,7 @@ Los horarios de atención **no son reservas**: la agenda (#110) muestra además 
 
 | RF                               | Estado | Contrato                                                 |
 | -------------------------------- | ------ | -------------------------------------------------------- |
-| RF-44, RF-45 Calificación mutua  | 🟡 ❓  | #103–#105. Deshabilitada sin `REVIEWS_ELIGIBLE_STATUSES` |
+| RF-44, RF-45 Calificación mutua  | ✅     | #103–#105, #120. Por defecto se califica en `TERMINADO` y `CERRADO` (CU-45; `REVIEWS_ELIGIBLE_STATUSES` lo cambia). El lenguaje ofensivo queda marcado para revisión (RF-44 A1) |
 | RF-46 Perfil público y opiniones | ✅     | #106–#109                                                |
 
 ## 11. Administración (RF-47 a RF-53)
@@ -135,7 +135,7 @@ Los horarios de atención **no son reservas**: la agenda (#110) muestra además 
 | RF-50 Supervisar pedidos               | 🟡     | Registro mínimo de solo lectura: #67–#68 (T5.4). Sin acciones administrativas sobre pedidos                                                                                                                                                                                                                                  |
 | RF-51 Atender reclamos                 | 🟡     | #95–#98. No destaca como urgentes los reclamos sin atender (CU-51 A1)                                                                                                                                                                                                                                                        |
 | RF-52 Reportes                         | ✅     | #115: pedidos, trabajadores, calificaciones, cancelaciones y reclamos; JSON o CSV                                                                                                                                                                                                                                            |
-| RF-53 Bitácora                         | 🟡     | #22: catálogos, zona, perfiles, documentos, reclamos y estado de cuentas. Falta la ocultación de calificaciones y la edición de otra cuenta                                                                                                                                                                                  |
+| RF-53 Bitácora                         | 🟡     | #22: catálogos, zona, perfiles, documentos, reclamos y estado de cuentas. Incluye la moderación de calificaciones (ocultar y mantener visible). Falta la edición de otra cuenta                                                                                                                                                                                  |
 | Gestión de usuarios                    | 🟡     | #4–#7 (sin roles ni filtros)                                                                                                                                                                                                                                                                                                 |
 
 ## 12. Privacidad (RF-54 a RF-56)

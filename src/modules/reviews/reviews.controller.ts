@@ -15,7 +15,10 @@ import { Auth } from '../auth/decorators/auth.decorator.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type { PublicUser } from '../users/users.service.js';
 import { CreateReviewDto } from './dto/create-review.dto.js';
-import { ListReviewsQueryDto } from './dto/review-queries.dto.js';
+import {
+  ListAdminReviewsQueryDto,
+  ListReviewsQueryDto,
+} from './dto/review-queries.dto.js';
 import { SearchWorkersQueryDto } from './dto/search-workers-query.dto.js';
 import type {
   AdminReviewView,
@@ -97,12 +100,13 @@ export class ReviewsController {
     return this.reviews.listPublicOpinions(workerId, query.page, query.limit);
   }
 
+  /** Con `pendingReview=true`, la bandeja de marcadas sin revisar (RF-44 A1). */
   @Auth(RoleName.ADMINISTRADOR)
   @Get('admin/reviews')
   listForAdmin(
-    @Query() query: ListReviewsQueryDto,
+    @Query() query: ListAdminReviewsQueryDto,
   ): Promise<Paginated<AdminReviewView>> {
-    return this.reviews.listForAdmin(query.page, query.limit);
+    return this.reviews.listForAdmin(query);
   }
 
   /** Oculta una opinion que incumple las reglas (RF-46 A1); no se borra. */
@@ -113,5 +117,15 @@ export class ReviewsController {
     @Param('reviewId', ParseUUIDPipe) reviewId: string,
   ): Promise<AdminReviewView> {
     return this.reviews.hide(user.id, reviewId);
+  }
+
+  /** Mantiene visible una opinion marcada por lenguaje ofensivo (RF-44 A1). */
+  @Auth(RoleName.ADMINISTRADOR)
+  @Patch('admin/reviews/:reviewId/keep')
+  keep(
+    @CurrentUser() user: PublicUser,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+  ): Promise<AdminReviewView> {
+    return this.reviews.keep(user.id, reviewId);
   }
 }

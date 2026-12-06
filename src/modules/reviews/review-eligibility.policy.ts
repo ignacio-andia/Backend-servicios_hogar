@@ -2,15 +2,12 @@ import type { OrderStatus } from '../../generated/prisma/enums.js';
 
 /**
  * Politica de elegibilidad para calificar (RF-45). Esta aislada a proposito:
- * los documentos dicen "Terminado o Cerrado" (CU-45) y "Cerrado o con el pago
- * final confirmado" (CU-44), y la definicion final esta pendiente del docente.
- * NO hay un conjunto de estados por defecto: se configura de forma explicita
- * (REVIEWS_ELIGIBLE_STATUSES) y, mientras no se configure, las calificaciones
- * quedan deshabilitadas. Cambiarlo no toca las reglas inmutables (una por
- * parte y pedido, sin autocalificacion).
+ * que estados habilitan calificar es configurable (REVIEWS_ELIGIBLE_STATUSES;
+ * por defecto TERMINADO y CERRADO, ver ReviewsConfig). Cambiarla no toca las
+ * reglas inmutables (una por parte y pedido, sin autocalificacion).
  */
 export interface ReviewEligibilityPolicy {
-  /** Estados habilitantes configurados (vacio: calificaciones deshabilitadas). */
+  /** Estados habilitantes (una lista vacia deshabilita las calificaciones). */
   readonly eligibleStatuses: readonly OrderStatus[];
   /** null si el pedido puede calificarse; si no, el motivo para mostrar. */
   denialReason(order: { status: OrderStatus }): string | null;

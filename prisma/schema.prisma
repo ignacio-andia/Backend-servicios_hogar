@@ -63,6 +63,7 @@ model User {
   receiptsAsWorker     ServiceReceipt[]             @relation("ServiceReceiptWorker")
   reviewsAuthored      Review[]                     @relation("ReviewAuthor")
   reviewsReceived      Review[]                     @relation("ReviewTarget")
+  reviewsFlagReviewed  Review[]                     @relation("ReviewFlagReviewedBy")
   reviewsHidden        Review[]                     @relation("ReviewHiddenBy")
 
   /// Recomendacion de trabajadores (RecommendationsModule): solo relaciones
@@ -145,6 +146,7 @@ enum AuditEntityType {
   PERFIL_TRABAJADOR
   SOLICITUD_CAMBIO_ZONA
   RECLAMO
+  CALIFICACION
   USUARIO
   CONFIGURACION_RECOMENDACION
 }
@@ -958,21 +960,30 @@ model OrderCancellationSummary {
 /// del calificado. hiddenAt: opinion ocultada por el administrador (RF-46 A1);
 /// no se borra.
 model Review {
-  id         String    @id @default(uuid()) @db.Uuid
-  orderId    String    @map("order_id") @db.Uuid
-  authorId   String    @map("author_id") @db.Uuid
-  targetId   String    @map("target_id") @db.Uuid
-  authorRole RoleName  @map("author_role")
-  rating     Int       @db.SmallInt
-  comment    String?   @db.VarChar(1000)
-  hiddenAt   DateTime? @map("hidden_at") @db.Timestamptz(3)
-  hiddenById String?   @map("hidden_by_id") @db.Uuid
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id               String    @id @default(uuid()) @db.Uuid
+  orderId          String    @map("order_id") @db.Uuid
+  authorId         String    @map("author_id") @db.Uuid
+  targetId         String    @map("target_id") @db.Uuid
+  authorRole       RoleName  @map("author_role")
+  rating           Int       @db.SmallInt
+  comment          String?   @db.VarChar(1000)
+  hiddenAt         DateTime? @map("hidden_at") @db.Timestamptz(3)
+  hiddenById       String?   @map("hidden_by_id") @db.Uuid
+  /// RF-44 A1: palabras ofensivas encontradas en el comentario al crearla
+  /// (vacio si no tiene). Con alguna, la calificacion queda marcada para que
+  /// la revise un administrador.
+  flaggedTerms     String[]  @default([]) @map("flagged_terms")
+  flaggedAt        DateTime? @map("flagged_at") @db.Timestamptz(3)
+  /// El administrador reviso la marca: la mantuvo visible o la oculto.
+  flagReviewedAt   DateTime? @map("flag_reviewed_at") @db.Timestamptz(3)
+  flagReviewedById String?   @map("flag_reviewed_by_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  order    Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  author   User  @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-  target   User  @relation("ReviewTarget", fields: [targetId], references: [id], onDelete: Restrict)
-  hiddenBy User? @relation("ReviewHiddenBy", fields: [hiddenById], references: [id], onDelete: Restrict)
+  order          Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  author         User  @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  target         User  @relation("ReviewTarget", fields: [targetId], references: [id], onDelete: Restrict)
+  hiddenBy       User? @relation("ReviewHiddenBy", fields: [hiddenById], references: [id], onDelete: Restrict)
+  flagReviewedBy User? @relation("ReviewFlagReviewedBy", fields: [flagReviewedById], references: [id], onDelete: Restrict)
 
   @@unique([orderId, authorId])
   @@index([targetId, createdAt(sort: Desc)])

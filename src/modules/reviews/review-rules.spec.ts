@@ -53,7 +53,7 @@ const resolve = (
   });
 
 describe('statusEligibilityPolicy (aislada y configurable)', () => {
-  it('sin estados configurados las calificaciones quedan deshabilitadas (sin valores por defecto)', () => {
+  it('con una lista vacia de estados las calificaciones quedan deshabilitadas', () => {
     const disabled = statusEligibilityPolicy([]);
     expect(disabled.eligibleStatuses).toEqual([]);
     for (const status of Object.values(OrderStatus)) {

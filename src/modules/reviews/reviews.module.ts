@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module.js';
 import { PrismaModule } from '../../prisma/prisma.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
@@ -18,6 +19,7 @@ import { ReviewsService } from './reviews.service.js';
 @Module({
   imports: [
     PrismaModule,
+    AuditModule,
     OrdersModule,
     ServiceWorkflowModule,
     WorkerProfileModule,
