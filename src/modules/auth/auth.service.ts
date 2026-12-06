@@ -8,6 +8,7 @@ import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { UserStatus } from '../../generated/prisma/enums.js';
 import { PublicUser, UsersService } from '../users/users.service.js';
+import { CreateAdministratorDto } from './dto/create-administrator.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import type { JwtPayload } from './strategies/jwt.strategy.js';
@@ -40,6 +41,24 @@ export class AuthService {
       passwordHash: await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS),
     });
     return this.buildResponse(user);
+  }
+
+  /**
+   * Un administrador crea otra cuenta de administrador (RF-04). La contraseña
+   * inicial se hashea aquí, con las mismas rondas que el registro; el resto
+   * (permisos, rol, bitácora) lo resuelve UsersService en una transacción.
+   */
+  async createAdministrator(
+    actorId: string,
+    dto: CreateAdministratorDto,
+  ): Promise<PublicUser> {
+    return this.usersService.createAdministrator(actorId, {
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      email: dto.email,
+      phone: dto.phone,
+      passwordHash: await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS),
+    });
   }
 
   /**

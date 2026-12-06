@@ -201,6 +201,49 @@ describe('UsersService', () => {
       });
     });
 
+    it('findAll filtra por palabras, rol y estado, y cuenta con el mismo filtro', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        actorRecord(ADMIN_ID, [RoleName.ADMINISTRADOR]),
+      );
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+
+      await service.findAll(ADMIN_ID, {
+        page: 1,
+        limit: 20,
+        search: '  ana   perez ',
+        role: RoleName.TRABAJADOR,
+        status: UserStatus.SUSPENDIDO,
+      });
+
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      const contains = (word: string) => ({
+        OR: [
+          { firstName: { contains: word, mode: 'insensitive' } },
+          { lastName: { contains: word, mode: 'insensitive' } },
+          { email: { contains: word, mode: 'insensitive' } },
+        ],
+      });
+      expect(where).toEqual({
+        AND: [contains('ana'), contains('perez')],
+        roles: { some: { role: RoleName.TRABAJADOR } },
+        status: UserStatus.SUSPENDIDO,
+      });
+      expect(prisma.user.count).toHaveBeenCalledWith({ where });
+    });
+
+    it('findAll sin filtros (o con una búsqueda vacía) lista todas las cuentas', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        actorRecord(ADMIN_ID, [RoleName.ADMINISTRADOR]),
+      );
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.user.count.mockResolvedValue(0);
+
+      await service.findAll(ADMIN_ID, { page: 1, limit: 20, search: '' });
+
+      expect(prisma.user.findMany.mock.calls[0][0].where).toEqual({});
+    });
+
     it('un usuario común no puede consultar a otro usuario', async () => {
       prisma.user.findUnique.mockResolvedValue(
         actorRecord(CLIENT_ID, [RoleName.CLIENTE]),
@@ -209,6 +252,79 @@ describe('UsersService', () => {
       await expect(service.findOne(CLIENT_ID, OTHER_ID)).rejects.toBeInstanceOf(
         ForbiddenException,
       );
+    });
+  });
+
+  describe('createAdministrator (RF-04)', () => {
+    const input = {
+      firstName: 'Lucía',
+      lastName: 'Rojas',
+      email: '  Lucia.Rojas@Example.COM ',
+      passwordHash: 'hash',
+    };
+
+    it('solo un administrador puede crear administradores', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        actorRecord(CLIENT_ID, [RoleName.CLIENTE]),
+      );
+
+      await expect(
+        service.createAdministrator(CLIENT_ID, input),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('crea la cuenta activa con rol ADMINISTRADOR asignado por el actor y la registra en la bitácora', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        actorRecord(ADMIN_ID, [RoleName.ADMINISTRADOR]),
+      );
+      prisma.user.create.mockResolvedValue({
+        ...userRecord(OTHER_ID, [RoleName.ADMINISTRADOR]),
+        firstName: 'Lucía',
+        lastName: 'Rojas',
+        email: 'lucia.rojas@example.com',
+      });
+
+      const user = await service.createAdministrator(ADMIN_ID, input);
+
+      const args = prisma.user.create.mock.calls[0][0];
+      expect(args.data.email).toBe('lucia.rojas@example.com');
+      expect(args.data.roles).toEqual({
+        create: { role: RoleName.ADMINISTRADOR, assignedById: ADMIN_ID },
+      });
+      expect(args.select.passwordHash).toBeUndefined();
+      expect(user.roles).toEqual([RoleName.ADMINISTRADOR]);
+      expect(audit.record).toHaveBeenCalledWith(
+        {
+          actorId: ADMIN_ID,
+          action: 'CREACION',
+          entityType: 'USUARIO',
+          entityId: OTHER_ID,
+          details: {
+            operation: 'CREACION_ADMINISTRADOR',
+            before: null,
+            after: {
+              firstName: 'Lucía',
+              lastName: 'Rojas',
+              email: 'lucia.rojas@example.com',
+              roles: [RoleName.ADMINISTRADOR],
+            },
+          },
+        },
+        prisma,
+      );
+    });
+
+    it('traduce un correo repetido a ConflictException', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        actorRecord(ADMIN_ID, [RoleName.ADMINISTRADOR]),
+      );
+      prisma.user.create.mockRejectedValue(knownError('P2002'));
+
+      await expect(
+        service.createAdministrator(ADMIN_ID, input),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(audit.record).not.toHaveBeenCalled();
     });
   });
 
@@ -246,12 +362,23 @@ describe('UsersService', () => {
       prisma.user.findUnique
         .mockResolvedValueOnce(actorRecord(ADMIN_ID, [RoleName.ADMINISTRADOR]))
         .mockResolvedValueOnce(userRecord(OTHER_ID));
-      prisma.user.update.mockResolvedValue({ ...userRecord(OTHER_ID), firstName: 'Maria' });
+      prisma.user.update.mockResolvedValue({
+        ...userRecord(OTHER_ID),
+        firstName: 'Maria',
+      });
       await service.update(ADMIN_ID, OTHER_ID, { firstName: 'Maria' });
-      expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
-        actorId: ADMIN_ID, entityId: OTHER_ID,
-        details: { operation: 'EDICION_CUENTA', before: { firstName: 'Ana' }, after: { firstName: 'Maria' } },
-      }), prisma);
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorId: ADMIN_ID,
+          entityId: OTHER_ID,
+          details: {
+            operation: 'EDICION_CUENTA',
+            before: { firstName: 'Ana' },
+            after: { firstName: 'Maria' },
+          },
+        }),
+        prisma,
+      );
     });
     it('traduce P2025 a NotFoundException', async () => {
       prisma.user.findUnique
@@ -533,20 +660,36 @@ describe('UsersService', () => {
         assignedById: ADMIN_ID,
       });
       expect(user.roles).toEqual([RoleName.CLIENTE, RoleName.TRABAJADOR]);
-      expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
-        details: { operation: 'ASIGNACION_ROL', before: { roles: [RoleName.CLIENTE] }, after: { roles: [RoleName.CLIENTE, RoleName.TRABAJADOR] } },
-      }), prisma);
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: {
+            operation: 'ASIGNACION_ROL',
+            before: { roles: [RoleName.CLIENTE] },
+            after: { roles: [RoleName.CLIENTE, RoleName.TRABAJADOR] },
+          },
+        }),
+        prisma,
+      );
     });
 
     it('audita la revocacion de un rol', async () => {
       prisma.user.findUnique
         .mockResolvedValueOnce(actorRecord(ADMIN_ID, [RoleName.ADMINISTRADOR]))
-        .mockResolvedValueOnce(userRecord(CLIENT_ID, [RoleName.CLIENTE, RoleName.TRABAJADOR]))
+        .mockResolvedValueOnce(
+          userRecord(CLIENT_ID, [RoleName.CLIENTE, RoleName.TRABAJADOR]),
+        )
         .mockResolvedValueOnce(userRecord(CLIENT_ID));
       await service.revokeRole(ADMIN_ID, CLIENT_ID, RoleName.TRABAJADOR);
-      expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
-        details: { operation: 'REVOCACION_ROL', before: { roles: [RoleName.CLIENTE, RoleName.TRABAJADOR] }, after: { roles: [RoleName.CLIENTE] } },
-      }), prisma);
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: {
+            operation: 'REVOCACION_ROL',
+            before: { roles: [RoleName.CLIENTE, RoleName.TRABAJADOR] },
+            after: { roles: [RoleName.CLIENTE] },
+          },
+        }),
+        prisma,
+      );
     });
     it('no permite retirar el último rol de un usuario', async () => {
       prisma.user.findUnique

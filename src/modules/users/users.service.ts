@@ -148,6 +148,68 @@ export class UsersService {
     }
   }
 
+  /**
+   * Gestión de administradores (RF-04, CU-04): un administrador crea otra
+   * cuenta de administrador desde el sistema. La cuenta queda ACTIVA, con el
+   * rol asignado por quien la creó (user_roles.assigned_by_id), y la creación
+   * se registra en la bitácora en la misma transacción: si la bitácora falla,
+   * la cuenta no se crea (CU-53 A1). La contraseña llega ya hasheada desde
+   * AuthModule, como en el registro público.
+   */
+  async createAdministrator(
+    actorId: string,
+    dto: CreateUserDto,
+  ): Promise<PublicUser> {
+    const actor = await this.getActor(actorId);
+    assertAdmin(actor);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            email: normalizeEmail(dto.email),
+            passwordHash: dto.passwordHash,
+            phone: dto.phone ?? null,
+            roles: {
+              create: {
+                role: RoleName.ADMINISTRADOR,
+                assignedById: actor.id,
+              },
+            },
+          },
+          select: PUBLIC_USER_SELECT,
+        });
+        const created = toPublicUser(user);
+        await this.audit.record(
+          {
+            actorId: actor.id,
+            action: AuditAction.CREACION,
+            entityType: AuditEntityType.USUARIO,
+            entityId: created.id,
+            details: {
+              operation: 'CREACION_ADMINISTRADOR',
+              before: null,
+              after: {
+                firstName: created.firstName,
+                lastName: created.lastName,
+                email: created.email,
+                roles: created.roles,
+              },
+            },
+          },
+          tx,
+        );
+        return created;
+      });
+    } catch (error) {
+      if (isPrismaError(error, PRISMA_UNIQUE_VIOLATION)) {
+        throw new ConflictException('El correo electrónico ya está registrado');
+      }
+      throw error;
+    }
+  }
+
   async findById(id: string): Promise<PublicUser> {
     const user = isUUID(id)
       ? await this.prisma.user.findUnique({
@@ -219,12 +281,19 @@ export class UsersService {
       const before = await this.lockAuditUser(tx, userId);
       if (before.roles.includes(role)) return before;
       await tx.userRole.upsert({
-      where: { userId_role: { userId, role } },
-      create: { userId, role, assignedById: actor.id },
-      update: {},
-    });
+        where: { userId_role: { userId, role } },
+        create: { userId, role, assignedById: actor.id },
+        update: {},
+      });
       const after = await this.readAuditUser(tx, userId);
-      await this.recordRoleChange(tx, actor.id, userId, 'ASIGNACION_ROL', before, after);
+      await this.recordRoleChange(
+        tx,
+        actor.id,
+        userId,
+        'ASIGNACION_ROL',
+        before,
+        after,
+      );
       return after;
     });
   }
@@ -237,62 +306,93 @@ export class UsersService {
     const actor = await this.getActor(actorId);
     assertCanManageRoles(actor, userId);
     return this.prisma.$transaction(async (tx) => {
-    const user = await this.lockAuditUser(tx, userId);
-    if (!user.roles.includes(role)) {
-      return user;
-    }
-    if (user.roles.length === 1) {
-      throw new BadRequestException(
-        'El usuario debe conservar al menos un rol',
-      );
-    }
+      const user = await this.lockAuditUser(tx, userId);
+      if (!user.roles.includes(role)) {
+        return user;
+      }
+      if (user.roles.length === 1) {
+        throw new BadRequestException(
+          'El usuario debe conservar al menos un rol',
+        );
+      }
 
-    await tx.userRole.delete({
-      where: { userId_role: { userId, role } },
-    });
-    const after = await this.readAuditUser(tx, userId);
-    await this.recordRoleChange(tx, actor.id, userId, 'REVOCACION_ROL', user, after);
-    return after;
+      await tx.userRole.delete({
+        where: { userId_role: { userId, role } },
+      });
+      const after = await this.readAuditUser(tx, userId);
+      await this.recordRoleChange(
+        tx,
+        actor.id,
+        userId,
+        'REVOCACION_ROL',
+        user,
+        after,
+      );
+      return after;
     });
   }
 
-  private async readAuditUser(tx: Prisma.TransactionClient, id: string): Promise<PublicUser> {
-    const row = await tx.user.findUnique({ where: { id }, select: PUBLIC_USER_SELECT });
+  private async readAuditUser(
+    tx: Prisma.TransactionClient,
+    id: string,
+  ): Promise<PublicUser> {
+    const row = await tx.user.findUnique({
+      where: { id },
+      select: PUBLIC_USER_SELECT,
+    });
     if (!row) throw new NotFoundException('Usuario no encontrado');
     return toPublicUser(row);
   }
 
-  private async lockAuditUser(tx: Prisma.TransactionClient, id: string): Promise<PublicUser> {
+  private async lockAuditUser(
+    tx: Prisma.TransactionClient,
+    id: string,
+  ): Promise<PublicUser> {
     if (!isUUID(id)) throw new NotFoundException('Usuario no encontrado');
     await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${id}::uuid FOR UPDATE`;
     return this.readAuditUser(tx, id);
   }
 
   private async recordRoleChange(
-    tx: Prisma.TransactionClient, actorId: string, userId: string,
-    operation: string, before: PublicUser, after: PublicUser,
+    tx: Prisma.TransactionClient,
+    actorId: string,
+    userId: string,
+    operation: string,
+    before: PublicUser,
+    after: PublicUser,
   ): Promise<void> {
-    await this.audit.record({
-      actorId, entityId: userId, entityType: AuditEntityType.USUARIO,
-      action: AuditAction.EDICION,
-      details: { operation, before: { roles: before.roles }, after: { roles: after.roles } },
-    }, tx);
+    await this.audit.record(
+      {
+        actorId,
+        entityId: userId,
+        entityType: AuditEntityType.USUARIO,
+        action: AuditAction.EDICION,
+        details: {
+          operation,
+          before: { roles: before.roles },
+          after: { roles: after.roles },
+        },
+      },
+      tx,
+    );
   }
 
   async findAll(
     actorId: string,
-    { page, limit }: ListUsersQueryDto,
+    { page, limit, search, role, status }: ListUsersQueryDto,
   ): Promise<PaginatedUsers> {
     assertAdmin(await this.getActor(actorId));
 
+    const where = usersWhere({ search, role, status });
     const [users, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
+        where,
         select: PUBLIC_USER_SELECT,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
-      this.prisma.user.count(),
+      this.prisma.user.count({ where }),
     ]);
 
     return {
@@ -339,15 +439,24 @@ export class UsersService {
             }
           }
           if (Object.keys(after).length === 0) return current;
-          const updated = await tx.user.update({ where: { id }, data, select: PUBLIC_USER_SELECT });
+          const updated = await tx.user.update({
+            where: { id },
+            data,
+            select: PUBLIC_USER_SELECT,
+          });
           for (const field of ['firstName', 'lastName', 'phone'] as const) {
             if (field in after) after[field] = updated[field];
           }
-          await this.audit.record({
-            actorId: actor.id, action: AuditAction.EDICION,
-            entityType: AuditEntityType.USUARIO, entityId: id,
-            details: { operation: 'EDICION_CUENTA', before, after },
-          }, tx);
+          await this.audit.record(
+            {
+              actorId: actor.id,
+              action: AuditAction.EDICION,
+              entityType: AuditEntityType.USUARIO,
+              entityId: id,
+              details: { operation: 'EDICION_CUENTA', before, after },
+            },
+            tx,
+          );
           return toPublicUser(updated);
         });
       }
@@ -500,6 +609,36 @@ function isPrismaError(error: unknown, code: string): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === code
   );
+}
+
+/**
+ * Filtros del listado del administrador. La búsqueda separa las palabras y
+ * exige que cada una aparezca en el nombre, el apellido o el correo.
+ */
+function usersWhere({
+  search,
+  role,
+  status,
+}: Pick<
+  ListUsersQueryDto,
+  'search' | 'role' | 'status'
+>): Prisma.UserWhereInput {
+  const words = (search ?? '').split(/\s+/).filter((word) => word !== '');
+  return {
+    ...(words.length > 0
+      ? {
+          AND: words.map((word) => ({
+            OR: [
+              { firstName: { contains: word, mode: 'insensitive' as const } },
+              { lastName: { contains: word, mode: 'insensitive' as const } },
+              { email: { contains: word, mode: 'insensitive' as const } },
+            ],
+          })),
+        }
+      : {}),
+    ...(role ? { roles: { some: { role } } } : {}),
+    ...(status ? { status } : {}),
+  };
 }
 
 function isAdmin(actor: Actor): boolean {
