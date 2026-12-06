@@ -1,22 +1,13 @@
-<!--
-//=========================================================
-// MODIFICADO: 01-endpoints-inventory.md
-// Fase B4 (cancelacion): agrega #116 y corrige los totales por modulo segun
-// el codigo. Necesario para que el inventario liste todas las rutas.
-// Regla: la consulta del resumen es de solo lectura.
-//=========================================================
--->
-
 # 01. Inventario de endpoints existentes
 
 Solo se listan endpoints que **existen en el código**. Lo que no aparece aquí no existe: ver [09](09-gaps-and-pending-contracts.md).
 
 - Base: `http://localhost:3000/api`. Todas las rutas siguientes incluyen el prefijo `/api`.
-- Total: **116 endpoints**. Los #82 a #116 tienen su detalle (entradas, respuestas, estados y errores) en [10](10-sprint1-endpoints.md).
+- Total: **125 endpoints**, las mismas rutas que declaran los controllers. Los números siguen el orden en que se documentaron. Detalle: #82 a #116 y #120 en [10](10-sprint1-endpoints.md); #117 a #119 y #122 en [11](11-worker-recommendations.md); #123 y #124 en el README del módulo de reclamos; #121 y #125 en esta página.
 
 | Módulo                | Endpoints |
 | --------------------- | --------- |
-| AuthModule            | 3         |
+| AuthModule            | 4         |
 | UsersModule           | 4         |
 | CatalogsModule        | 14        |
 | AuditModule           | 1         |
@@ -25,12 +16,13 @@ Solo se listan endpoints que **existen en el código**. Lo que no aparece aquí 
 | OffersModule          | 11        |
 | NotificationsModule   | 4         |
 | ServiceWorkflowModule | 11        |
-| ClaimsModule          | 7         |
+| ClaimsModule          | 9         |
 | PaymentsModule        | 5         |
-| ReviewsModule         | 8         |
+| ReviewsModule         | 9         |
 | AgendaModule          | 2         |
 | TimelineModule        | 1         |
-| ReportsModule         | 1         |
+| ReportsModule         | 2         |
+| RecommendationsModule | 4         |
 
 ## Códigos comunes (no se repiten en cada fila)
 
@@ -233,6 +225,10 @@ Reglas completas, estados y ejemplos: [`src/modules/offers/README.md`](../../src
 | 96  | GET    | `/api/admin/claims/:claimId`           | ✅     | [10](10-sprint1-endpoints.md) |
 | 97  | POST   | `/api/admin/claims/:claimId/review`    | ✅     | [10](10-sprint1-endpoints.md) |
 | 98  | POST   | `/api/admin/claims/:claimId/decision`  | ✅     | [10](10-sprint1-endpoints.md) |
+| 123 | GET    | `/api/admin/claims/assignees`          | ✅     | [README del módulo](../../src/modules/claims/README.md) |
+| 124 | PATCH  | `/api/admin/claims/:claimId/assignment` | ✅    | [README del módulo](../../src/modules/claims/README.md) |
+
+La priorización de reclamos (prioridad, responsable y fecha límite) agrega a #95 los filtros `priority`, `situation` (`PENDIENTE`, `VENCIDO` o `EN_PLAZO`) y `assigneeId`, y ordena por prioridad, fecha límite y antigüedad. Reglas RN-1 a RN-9 en [`src/modules/claims/README.md`](../../src/modules/claims/README.md).
 
 ## PaymentsModule
 
@@ -276,3 +272,15 @@ Reglas completas, estados y ejemplos: [`src/modules/offers/README.md`](../../src
 | #   | Método | Ruta                       | Estado | Detalle                       |
 | --- | ------ | -------------------------- | ------ | ----------------------------- |
 | 115 | GET    | `/api/admin/reports/:type` | ✅     | [10](10-sprint1-endpoints.md) |
+| 125 | GET    | `/api/admin/reports/financiero` | ✅ | Abajo |
+
+**#125, reporte financiero (Admin).** Query: `from` y `to` (obligatorios, `AAAA-MM-DD`, fecha del acuerdo en hora de Bolivia, los dos días incluidos), `status?` (estados actuales del pedido: `?status=A,B` o `?status=A&status=B`) y `format?` (`json` por defecto, o `csv`). Responde `FinancialReport` (`report`, `from`, `to`, `basis`, `statuses`, `commissionPercent`, `notice`, `columns`, `rows`, `totals { orders, expected, income, pending, commission }` y `message`, con texto solo si no hay resultados) o el mismo contenido como archivo CSV con una fila final de totales. La comisión es informativa (`FINANCIAL_COMMISSION_PERCENT`, 15 % por defecto): la plataforma no cobra ni procesa dinero. Códigos: 200, 400 (fechas con otro formato, estado inválido o `"Rango de fechas no válido: use fechas existentes con from anterior o igual a to."`), 401 y 403. La ruta se declara antes de `:type`, que la rechazaría.
+
+## RecommendationsModule
+
+| #   | Método | Ruta                                    | Estado | Detalle                                |
+| --- | ------ | --------------------------------------- | ------ | -------------------------------------- |
+| 117 | POST   | `/api/orders/:orderId/recommendations`  | ✅     | [11](11-worker-recommendations.md) |
+| 118 | GET    | `/api/orders/:orderId/recommendations`  | ✅     | [11](11-worker-recommendations.md) |
+| 119 | GET    | `/api/admin/recommendation-settings`    | ✅     | [11](11-worker-recommendations.md) |
+| 122 | PUT    | `/api/admin/recommendation-settings`    | ✅     | [11](11-worker-recommendations.md) |
