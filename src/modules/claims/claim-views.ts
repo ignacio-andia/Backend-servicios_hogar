@@ -55,6 +55,25 @@ export interface ClaimPartyView {
   decidedAt: Date | null;
 }
 
+/** Un cambio del historial, con los responsables ya resueltos a nombres (RN-7). */
+export type ClaimHistoryChange =
+  | { field: 'priority'; from: string; to: string }
+  | { field: 'dueAt'; from: string; to: string }
+  | { field: 'status'; from: string; to: string }
+  | {
+      field: 'assignee';
+      from: ClaimAssigneeView | null;
+      to: ClaimAssigneeView | null;
+    };
+
+/** Un registro del historial del reclamo: quién, cuándo y qué cambió. */
+export interface ClaimHistoryEntry {
+  id: string;
+  at: Date;
+  actor: ClaimAssigneeView;
+  changes: ClaimHistoryChange[];
+}
+
 export interface ClaimSummary {
   id: string;
   orderId: string;

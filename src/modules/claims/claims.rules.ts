@@ -1,4 +1,5 @@
 import {
+  type AuditAction,
   ClaimPriority,
   ClaimStatus,
   NotificationResourceType,
@@ -72,6 +73,68 @@ export function situationWhere(
     case 'EN_PLAZO':
       return { ...pending, dueAt: { gte: now } };
   }
+}
+/** Un campo del reclamo que cambio en un registro de la bitacora (RN-7). */
+export type ClaimFieldChange =
+  | { field: 'priority'; from: string; to: string }
+  | { field: 'assignedToId'; from: string | null; to: string | null }
+  | { field: 'dueAt'; from: string; to: string }
+  | { field: 'status'; from: string; to: string };
+
+/**
+ * RN-7: traduce un registro de la bitacora del reclamo a la lista de campos
+ * que cambiaron. EDICION trae { before, after } (prioridad, responsable y
+ * fecha limite); CAMBIO_ESTADO trae { fromStatus, toStatus }. Los campos que no
+ * cambiaron no aparecen. details es JSON: se valida antes de usarlo.
+ */
+export function historyChanges(
+  action: AuditAction,
+  details: unknown,
+): ClaimFieldChange[] {
+  if (!isRecord(details)) {
+    return [];
+  }
+  if (action === 'CAMBIO_ESTADO') {
+    const { fromStatus, toStatus } = details;
+    return typeof fromStatus === 'string' &&
+      typeof toStatus === 'string' &&
+      fromStatus !== toStatus
+      ? [{ field: 'status', from: fromStatus, to: toStatus }]
+      : [];
+  }
+  const { before, after } = details;
+  if (!isRecord(before) || !isRecord(after)) {
+    return [];
+  }
+  const changes: ClaimFieldChange[] = [];
+  if (
+    typeof before.priority === 'string' &&
+    typeof after.priority === 'string' &&
+    before.priority !== after.priority
+  ) {
+    changes.push({ field: 'priority', from: before.priority, to: after.priority });
+  }
+  const fromAssignee = asId(before.assignedToId);
+  const toAssignee = asId(after.assignedToId);
+  if (fromAssignee !== toAssignee) {
+    changes.push({ field: 'assignedToId', from: fromAssignee, to: toAssignee });
+  }
+  if (
+    typeof before.dueAt === 'string' &&
+    typeof after.dueAt === 'string' &&
+    before.dueAt !== after.dueAt
+  ) {
+    changes.push({ field: 'dueAt', from: before.dueAt, to: after.dueAt });
+  }
+  return changes;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asId(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
 }
 const PRIORITY_LABELS: Readonly<Record<ClaimPriority, string>> = {
   URGENTE: 'urgente',
