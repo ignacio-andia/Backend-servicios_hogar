@@ -114,3 +114,22 @@ export function assignmentNotification(
     resource: { type: NotificationResourceType.RECLAMO, id: claimId },
   };
 }
+
+/**
+ * RF-51: convierte el resultado de un groupBy por prioridad en un objeto con
+ * las cuatro prioridades. Las que no aparecen (sin reclamos) quedan en 0.
+ */
+export function countByPriority(
+  groups: { priority: ClaimPriority; _count: { _all: number } }[],
+): Record<ClaimPriority, number> {
+  const counts: Record<ClaimPriority, number> = {
+    URGENTE: 0,
+    ALTA: 0,
+    MEDIA: 0,
+    BAJA: 0,
+  };
+  for (const group of groups) {
+    counts[group.priority] = group._count._all;
+  }
+  return counts;
+}
