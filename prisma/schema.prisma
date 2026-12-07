@@ -655,6 +655,8 @@ enum NotificationType {
   RECLAMO_RESUELTO
   /// Para el administrador al que se le asigna un reclamo (priorizacion).
   RECLAMO_ASIGNADO
+    /// Para el responsable de un reclamo que supero su fecha limite (RN-10).
+  RECLAMO_VENCIDO
   /// Pagos y calificaciones (PaymentsModule / ReviewsModule).
   PAGO_DECLARADO
   PAGO_CON_DIFERENCIA
@@ -806,6 +808,7 @@ model Claim {
   assignedToId  String?       @map("assigned_to_id") @db.Uuid
   assignedAt    DateTime?     @map("assigned_at") @db.Timestamptz(3)
   dueAt         DateTime      @map("due_at") @db.Timestamptz(3)
+  overdueNotifiedAt DateTime?   @map("overdue_notified_at") @db.Timestamptz(3)
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
