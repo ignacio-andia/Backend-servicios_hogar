@@ -1399,4 +1399,84 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       );
     });
   });
+
+  // ---------------------------------------------------------------------
+  // Al final a proposito: la suspension deja a worker2 suspendido.
+  describe('RF-36: historial del trabajador y medidas del administrador', () => {
+    /** Pedido de worker2 con la inasistencia reportada (inicio hace 31 min). */
+    const noShowOrder = async () => {
+      const { orderId } = await agreedOrder({ by: worker2 });
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.audit_maintenance', 'on', true)`;
+        await tx.$executeRaw`UPDATE "offers" SET "proposed_start_at" = now() - interval '31 minutes' WHERE "order_id" = ${orderId}::uuid AND "status" = 'ACEPTADA'`;
+      });
+      const res = await post(client, `/orders/${orderId}/no-show`, {
+        description: 'No llego',
+      }).expect(200);
+      return { orderId, reportId: res.body.report.id as string };
+    };
+    const measure = (user: PublicUser, reportId: string, body: object) =>
+      post(user, `/admin/no-shows/${reportId}/measure`, body);
+
+    it('lista el historial del trabajador y registra una advertencia con aviso', async () => {
+      const first = await noShowOrder();
+      const second = await noShowOrder();
+      await get(client, '/admin/no-shows').expect(403);
+      await get(admin, '/admin/no-shows?state=NO_VALE').expect(400);
+
+      const history = await get(admin, `/admin/no-shows?workerId=${worker2.id}`).expect(200);
+      expect(history.body.meta.total).toBe(2);
+      expect(history.body.data[0]).toMatchObject({
+        id: second.reportId,
+        orderId: second.orderId,
+        worker: { id: worker2.id },
+        client: { id: client.id },
+        workerNoShows: 2,
+        measure: null,
+      });
+
+      await measure(admin, randomUUID(), { measure: 'ADVERTENCIA', note: 'x' }).expect(404);
+      await measure(admin, first.reportId, { measure: 'NO_VALE', note: 'x' }).expect(400);
+      await measure(admin, first.reportId, { measure: 'ADVERTENCIA', note: '  ' }).expect(400);
+      const warned = await measure(admin, first.reportId, {
+        measure: 'ADVERTENCIA',
+        note: 'Primera vez',
+      }).expect(200);
+      expect(warned.body).toMatchObject({
+        measure: 'ADVERTENCIA',
+        measureNote: 'Primera vez',
+        measuredBy: { id: admin.id },
+      });
+      await measure(admin, first.reportId, { measure: 'DESESTIMADA', note: 'otra' }).expect(409);
+      expect(
+        await prisma.notification.count({
+          where: { userId: worker2.id, type: 'INASISTENCIA_MEDIDA', resourceId: first.orderId },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.adminAuditLog.count({
+          where: { entityType: 'INASISTENCIA', entityId: first.reportId },
+        }),
+      ).toBe(1);
+
+      const pending = await get(
+        admin,
+        `/admin/no-shows?workerId=${worker2.id}&state=PENDIENTE`,
+      ).expect(200);
+      expect(pending.body.data.map((r: { id: string }) => r.id)).toEqual([second.reportId]);
+    });
+
+    it('la suspension suspende el perfil del trabajador', async () => {
+      const { reportId } = await noShowOrder();
+      const res = await measure(admin, reportId, {
+        measure: 'SUSPENSION',
+        note: 'Tercera inasistencia',
+      }).expect(200);
+      expect(res.body.measure).toBe('SUSPENSION');
+      const profile = await prisma.workerProfile.findUniqueOrThrow({
+        where: { userId: worker2.id },
+      });
+      expect(profile.status).toBe('SUSPENDIDO');
+    });
+  });
 });
