@@ -448,7 +448,17 @@ Para comprobar que inició correctamente:
    ```
 
    > En Windows PowerShell 5.1, usa `curl.exe` en lugar de `curl`.
+### Documentación interactiva (Swagger)
 
+Con el backend encendido, abre **<http://localhost:3000/api/docs>**. Ahí aparecen todos los endpoints agrupados por módulo, con los datos que reciben, las respuestas posibles y un botón **Try it out** para probarlos desde el navegador. La especificación OpenAPI en JSON está en **<http://localhost:3000/api/docs-json>** y se puede importar en Postman.
+
+Para probar un endpoint protegido:
+
+1. Abre `POST /api/auth/login` → **Try it out**, escribe el correo y la contraseña → **Execute**.
+2. Copia el `accessToken` de la respuesta.
+3. Haz clic en **Authorize**, pega el token y confirma. Los endpoints con candado ya se pueden ejecutar; el token se mantiene al recargar la página.
+
+La documentación se genera sola a partir de los controllers y los DTOs (plugin de `@nestjs/swagger` en `nest-cli.json`), así que no hay que actualizarla a mano. El decorador `@Auth()` marca cada endpoint protegido con el candado y documenta las respuestas `401` y `403` con el rol requerido. Por seguridad, la documentación no se publica con `NODE_ENV=production`, salvo que se defina `SWAGGER_ENABLED=true` (ver `.env.example`).
 ### Otros comandos disponibles
 
 | Comando                      | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -471,6 +481,7 @@ Para comprobar que inició correctamente:
 ## J. Endpoints disponibles
 
 Base: `http://localhost:3000/api`. Los endpoints protegidos requieren la cabecera `Authorization: Bearer <accessToken>`, con el token que devuelven el registro o el inicio de sesión.
+La lista completa y actualizada, con la opción de probar cada endpoint, está en Swagger: <http://localhost:3000/api/docs> (sección I).
 
 | Método  | Ruta                         | JWT | Descripción y permisos                                                                                                                                                                                                                                                                                                       |
 | ------- | ---------------------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
