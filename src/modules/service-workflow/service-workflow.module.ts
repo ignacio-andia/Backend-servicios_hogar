@@ -11,6 +11,10 @@ import { WorkflowInvariantHooks } from './workflow-invariants.hooks.js';
 import { WorkflowEventRegistry } from './workflow-events.registry.js';
 import { NoShowConfig } from './no-show.config.js';
 import { WorkflowQueryService } from './workflow-query.service.js';
+import { AuditModule } from '../audit/audit.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { NoShowAdminController } from './no-show-admin.controller.js';
+import { NoShowAdminService } from './no-show-admin.service.js';
 
 /**
  * Ciclo de vida del trabajo: visita, presupuesto adicional, ejecucion,
@@ -22,8 +26,15 @@ import { WorkflowQueryService } from './workflow-query.service.js';
  * constancias). PaymentsModule registra su implementacion en VisitPaymentRegistry.
  */
 @Module({
-  imports: [PrismaModule, OrdersModule, OffersModule, WorkerProfileModule],
-  controllers: [ServiceWorkflowController],
+    imports: [
+    PrismaModule,
+    OrdersModule,
+    OffersModule,
+    WorkerProfileModule,
+    AuditModule,
+    NotificationsModule,
+  ],
+  controllers: [ServiceWorkflowController, NoShowAdminController],
   providers: [
     ServiceWorkflowService,
     WorkflowQueryService,
@@ -32,6 +43,7 @@ import { WorkflowQueryService } from './workflow-query.service.js';
     ConformityClosureService,
     WorkflowInvariantHooks,
     NoShowConfig,
+    NoShowAdminService,
   ],
   exports: [WorkflowQueryService, WorkflowEventRegistry, VisitPaymentRegistry],
 })
