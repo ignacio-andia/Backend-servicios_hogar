@@ -141,6 +141,7 @@ enum AuditEntityType {
   CALIFICACION
   USUARIO
   CONFIGURACION_RECOMENDACION
+  INASISTENCIA
 }
 
 /// Bitácora de acciones administrativas (RF-53): quién, qué y cuándo.
@@ -650,6 +651,8 @@ enum NotificationType {
   CONFORMIDAD_CONFIRMADA
   PEDIDO_CERRADO_POR_PLAZO
   INASISTENCIA_REPORTADA
+    /// Para el trabajador: advertencia del administrador por inasistencia (RF-36).
+  INASISTENCIA_MEDIDA
   RECLAMO_PRESENTADO
   RECLAMO_EN_REVISION
   RECLAMO_RESUELTO
@@ -768,15 +771,29 @@ model OrderExecution {
 /// sin penalizacion, sin cambio de estado del pedido ni efecto en estrellas.
 /// Uno por pedido.
 model NoShowReport {
-  id           String   @id @default(uuid()) @db.Uuid
-  orderId      String   @unique @map("order_id") @db.Uuid
-  reportedById String   @map("reported_by_id") @db.Uuid
-  description  String?  @db.VarChar(1000)
-  reportedAt   DateTime @default(now()) @map("reported_at") @db.Timestamptz(3)
+  id           String         @id @default(uuid()) @db.Uuid
+  orderId      String         @unique @map("order_id") @db.Uuid
+  reportedById String         @map("reported_by_id") @db.Uuid
+  description  String?        @db.VarChar(1000)
+  reportedAt   DateTime       @default(now()) @map("reported_at") @db.Timestamptz(3)
+  /// RF-36: medida del administrador. Null mientras no se revisa.
+  measure      NoShowMeasure?
+  measureNote  String?        @map("measure_note") @db.VarChar(1000)
+  /// Sin FK a users a proposito (como decidedById de los reclamos).
+  measuredById String?        @map("measured_by_id") @db.Uuid
+  measuredAt   DateTime?      @map("measured_at") @db.Timestamptz(3)
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
 
+  @@index([reportedAt])
   @@map("no_show_reports")
+}
+
+/// RF-36: medida del administrador ante una inasistencia.
+enum NoShowMeasure {
+  ADVERTENCIA
+  SUSPENSION
+  DESESTIMADA
 }
 
 enum ClaimStatus {
