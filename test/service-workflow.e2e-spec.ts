@@ -618,6 +618,38 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect(await prisma.claim.count({ where: { orderId } })).toBe(0);
     });
 
+    it('muestra el historial de prioridad, responsable, fecha limite y estado (RN-7)', async () => {
+      const orderId = await finishedOrder();
+      const created = await claim(client, orderId).expect(201);
+      const claimId = created.body.id as string;
+      const url = `/admin/claims/${claimId}/history`;
+      const dueAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
+      const me = { id: admin.id, firstName: admin.firstName, lastName: admin.lastName };
+
+      await get(client, url).expect(403);
+      await get(admin, `/admin/claims/${randomUUID()}/history`).expect(404);
+      expect((await get(admin, url).expect(200)).body).toEqual([]);
+
+      await http()
+        .patch(`/api/admin/claims/${claimId}/assignment`)
+        .set('Authorization', auth(admin))
+        .send({ priority: 'URGENTE', assignedToId: admin.id, dueAt })
+        .expect(200);
+      await post(admin, `/admin/claims/${claimId}/review`).expect(200);
+
+      const history = (await get(admin, url).expect(200)).body;
+      expect(history).toHaveLength(2);
+      expect(history[0].actor).toEqual(me);
+      expect(history[0].changes).toEqual([
+        { field: 'priority', from: 'MEDIA', to: 'URGENTE' },
+        { field: 'assignee', from: null, to: me },
+        { field: 'dueAt', from: expect.any(String), to: dueAt },
+      ]);
+      expect(history[1].changes).toEqual([
+        { field: 'status', from: 'ABIERTO', to: 'EN_REVISION' },
+      ]);
+    });
+
     it('un pedido no terminado no admite reclamo', async () => {
       const orderId = await executingOrder();
       await claim(client, orderId).expect(409);
