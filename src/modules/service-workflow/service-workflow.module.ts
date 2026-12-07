@@ -9,6 +9,7 @@ import { ServiceWorkflowService } from './service-workflow.service.js';
 import { VisitPaymentRegistry } from './visit-payment.port.js';
 import { WorkflowInvariantHooks } from './workflow-invariants.hooks.js';
 import { WorkflowEventRegistry } from './workflow-events.registry.js';
+import { NoShowConfig } from './no-show.config.js';
 import { WorkflowQueryService } from './workflow-query.service.js';
 
 /**
@@ -30,6 +31,7 @@ import { WorkflowQueryService } from './workflow-query.service.js';
     VisitPaymentRegistry,
     ConformityClosureService,
     WorkflowInvariantHooks,
+    NoShowConfig,
   ],
   exports: [WorkflowQueryService, WorkflowEventRegistry, VisitPaymentRegistry],
 })

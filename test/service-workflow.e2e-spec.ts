@@ -766,9 +766,21 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
   });
 
   // ---------------------------------------------------------------------
-  describe('RF-36: inasistencia (solo registro)', () => {
+    describe('RF-36: inasistencia', () => {
+        /**
+     * Mueve el inicio acordado al pasado. Una oferta aceptada no se modifica
+     * (trigger offers_guard); solo en pruebas se usa el ajuste de
+     * mantenimiento, activo unicamente dentro de esta transaccion.
+     */
+    const startedAgo = (orderId: string, minutes: number) =>
+      prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.audit_maintenance', 'on', true)`;
+        await tx.$executeRaw`UPDATE "offers" SET "proposed_start_at" = now() - make_interval(mins => ${minutes}) WHERE "order_id" = ${orderId}::uuid AND "status" = 'ACEPTADA'`;
+      });
+
     it('registra el hecho una vez, sin cambiar el estado ni penalizar', async () => {
       const { orderId } = await agreedOrder();
+      await startedAgo(orderId, 31);
       await post(worker, `/orders/${orderId}/no-show`, {}).expect(404);
       await post(client2, `/orders/${orderId}/no-show`, {}).expect(404);
       const first = await post(client, `/orders/${orderId}/no-show`, {
@@ -785,11 +797,31 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect(
         seen.filter((e) => e.type === 'INASISTENCIA_REPORTADA'),
       ).toHaveLength(1);
+      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(200);
+      expect(workflow.body.noShowReportableFrom).toBeNull();
+    });
+
+    it('respeta la tolerancia de 30 minutos despues del inicio acordado', async () => {
+      const { orderId } = await agreedOrder();
+      await startedAgo(orderId, 10);
+      const early = await post(client, `/orders/${orderId}/no-show`, {}).expect(409);
+      expect(early.body.message).toMatch(/30 minutos de tolerancia/);
+      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(200);
+      const from = new Date(workflow.body.noShowReportableFrom as string);
+      // Inicio hace 10 min + 30 de tolerancia: unos 20 min en el futuro.
+      expect(from.getTime() - Date.now()).toBeGreaterThan(18 * 60_000);
+      expect(from.getTime() - Date.now()).toBeLessThan(22 * 60_000);
+      expect(await prisma.noShowReport.count({ where: { orderId } })).toBe(0);
+
+      await startedAgo(orderId, 30);
+      await post(client, `/orders/${orderId}/no-show`, {}).expect(200);
     });
 
     it('no se reporta con el trabajo ya iniciado', async () => {
       const orderId = await executingOrder();
       await post(client, `/orders/${orderId}/no-show`, {}).expect(409);
+      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(200);
+      expect(workflow.body.noShowReportableFrom).toBeNull();
     });
   });
 

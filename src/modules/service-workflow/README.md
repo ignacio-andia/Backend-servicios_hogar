@@ -158,11 +158,11 @@ aplicación se arma sin PaymentsModule.
 
 - **Contraoferta del adicional (CU-27 A1):** no se implementa: falta definir
   quién propone, qué cambia y el límite de rondas.
-- **Inasistencia (RF-36):** solo se registra el hecho (uno por pedido,
-  idempotente). La condición de tiempo (`now >= proposedStartAt`, tolerancia)
-  está aislada en `no-show-timing.policy.ts` y hoy no restringe; solo se exige
-  estado ACORDADO o ANTICIPO_REGISTRADO. Sin republicación, cambio de estado ni
-  efecto en estrellas.
+- **Inasistencia (RF-36):** el cliente la reporta desde la hora de inicio
+  acordada + la tolerancia (`NO_SHOW_TOLERANCE_MINUTES`, 30 min por defecto,
+  definida por el docente); antes responde 409. `GET /orders/:id/workflow`
+  expone `noShowReportableFrom` para que el frontend muestre desde cuándo.
+  Uno por pedido e idempotente; no cambia el estado del pedido.
 - **Cancelación (RF-34):** no decide nada sobre el anticipo.
 - **«Días calendario»:** se interpretan como 168 h exactas.
 - `materials` del adicional es obligatorio (RF-26 lo lista junto a monto y motivo).
