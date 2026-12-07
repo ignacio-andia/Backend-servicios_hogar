@@ -69,5 +69,6 @@ exige tocar `User` (modelo compartido); se resuelve al reconciliar el schema.
 | RN-7 | Cada cambio queda en la bitácora (`RECLAMO` / `EDICION`) con el antes y el después. |
 | RN-8 | Orden del listado: prioridad (URGENTE primero), fecha límite más cercana, más antiguo. |
 | RN-9 | Al cambiar el responsable se avisa al nuevo con una notificación `RECLAMO_ASIGNADO`, en la misma transacción. No se avisa si queda sin responsable, si es el mismo de antes o si el administrador se lo asigna a sí mismo. |
+| RN-10 | Una tarea programada (cada `CLAIM_OVERDUE_CHECK_INTERVAL_MINUTES`, por defecto 15) avisa al responsable con una notificación `RECLAMO_VENCIDO` cuando su reclamo pendiente supera la fecha límite. Una sola vez por vencimiento (`overdueNotifiedAt`); cambiar el responsable o la fecha límite rearma el aviso. Sin responsable no se avisa. |
 
 Las reglas puras están en `claims.rules.ts` y se prueban en `claims.rules.spec.ts`.
