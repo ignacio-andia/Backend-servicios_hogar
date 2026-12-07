@@ -9,6 +9,7 @@ import { OrdersModule } from '../orders/orders.module.js';
 import { ServiceWorkflowModule } from '../service-workflow/service-workflow.module.js';
 import { ClaimsInvariantHooks } from './claims-invariants.hooks.js';
 import { ClaimImagesService } from './claim-images.service.js';
+import { ClaimOverdueNotifierService } from './claim-overdue-notifier.service.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import {
   CLAIM_IMAGES_TECHNICAL_CEILING,
@@ -51,6 +52,7 @@ import { ClaimsService } from './claims.service.js';
     ClaimsService,
     ClaimImagesService,
     ClaimsInvariantHooks,
+    ClaimOverdueNotifierService,
   ],
   // Lectura para los reportes (RF-52).
   exports: [ClaimsService],
