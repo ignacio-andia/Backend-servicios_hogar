@@ -163,6 +163,14 @@ aplicación se arma sin PaymentsModule.
   definida por el docente); antes responde 409. `GET /orders/:id/workflow`
   expone `noShowReportableFrom` para que el frontend muestre desde cuándo.
   Uno por pedido e idempotente; no cambia el estado del pedido.
+  - **Historial y medidas (RF-36):** `GET /admin/no-shows?workerId=&state=PENDIENTE|CON_MEDIDA`
+  lista las inasistencias (de la más reciente), con el total de cada
+  trabajador (`workerNoShows`). `POST /admin/no-shows/:reportId/measure`
+  `{ measure, note }` registra una medida por reporte (409 si ya tiene):
+  ADVERTENCIA avisa al trabajador (`INASISTENCIA_MEDIDA`); SUSPENSION usa la
+  suspensión del perfil que ya existe (historial, bitácora y aviso
+  `PERFIL_SUSPENDIDO`); DESESTIMADA no tiene efecto. Queda en la bitácora
+  (`INASISTENCIA`).
 - **Cancelación (RF-34):** no decide nada sobre el anticipo.
 - **«Días calendario»:** se interpretan como 168 h exactas.
 - `materials` del adicional es obligatorio (RF-26 lo lista junto a monto y motivo).
