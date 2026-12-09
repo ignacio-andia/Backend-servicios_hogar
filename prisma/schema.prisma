@@ -64,6 +64,9 @@ model User {
   recommendationsAsked    WorkerRecommendation[]     @relation("RecommendationRequester")
   recommendationsReceived WorkerRecommendationItem[] @relation("RecommendedWorker")
 
+  /// Parametros de negociacion (RF-23): solo relacion inversa.
+  negotiationSettings NegotiationSettings[] @relation("NegotiationSettingsAuthor")
+
   @@index([status])
   @@map("users")
 }
@@ -141,6 +144,8 @@ enum AuditEntityType {
   CALIFICACION
   USUARIO
   CONFIGURACION_RECOMENDACION
+  /// RF-23: vigencia de las ofertas y maximo de rondas.
+  CONFIGURACION_NEGOCIACION
 }
 
 /// Bitácora de acciones administrativas (RF-53): quién, qué y cuándo.
@@ -511,18 +516,23 @@ model Offer {
   orderId                  String      @map("order_id") @db.Uuid
   workerId                 String      @map("worker_id") @db.Uuid
   status                   OfferStatus @default(VIGENTE)
-  /// Ronda actual: 1 propuesta, 2 y 3 contraofertas (maximo 3).
+  /// Ronda actual: 1 la propuesta, luego las contraofertas (hasta maxRounds).
   round                    Int         @default(1) @db.SmallInt
   /// Monto vigente: el de la ultima propuesta o contraoferta.
   amount                   Decimal     @db.Decimal(10, 2)
   /// A quien le toca responder la ultima propuesta.
   turn                     OfferParty  @default(CLIENTE)
+  /// RF-23: parametros de negociacion vigentes al crear la oferta. No cambian
+  /// aunque el administrador los modifique despues. OffersService siempre los
+  /// envia; el valor por defecto (24 h y 3 rondas) es solo un respaldo.
+  validityHours            Int         @default(24) @map("validity_hours") @db.SmallInt
+  maxRounds                Int         @default(3) @map("max_rounds") @db.SmallInt
   requiresVisit            Boolean     @map("requires_visit")
   visitCost                Decimal?    @map("visit_cost") @db.Decimal(10, 2)
   materialsIncluded        Boolean     @map("materials_included")
   proposedStartAt          DateTime    @map("proposed_start_at") @db.Timestamptz(3)
   estimatedDurationMinutes Int         @map("estimated_duration_minutes")
-  /// Vigencia: 24 horas desde la ultima propuesta o contraoferta.
+  /// Vigencia: validityHours desde la ultima propuesta o contraoferta.
   expiresAt                DateTime    @map("expires_at") @db.Timestamptz(3)
   closedAt                 DateTime?   @map("closed_at") @db.Timestamptz(3)
   createdAt                DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -584,6 +594,26 @@ model OfferEvent {
   @@index([offerId, createdAt])
   @@index([orderId, createdAt])
   @@map("offer_events")
+}
+
+/// RF-23: vigencia de las ofertas y maximo de rondas, configurables por el
+/// administrador. Cada cambio crea una version nueva (solo insercion, trigger
+/// append_only_guard); la vigente es la de numero mayor. La migracion crea la
+/// version 1: 24 horas y 3 rondas.
+model NegotiationSettings {
+  id                 String   @id @default(uuid()) @db.Uuid
+  version            Int      @unique
+  /// Horas que dura una oferta desde la ultima propuesta o contraoferta (1 a 168).
+  offerValidityHours Int      @map("offer_validity_hours") @db.SmallInt
+  /// Rondas de una negociacion: la propuesta y las contraofertas (1 a 10).
+  maxRounds          Int      @map("max_rounds") @db.SmallInt
+  /// Null solo en la version 1, que crea la migracion.
+  createdById        String?  @map("created_by_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  createdBy User? @relation("NegotiationSettingsAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@map("negotiation_settings")
 }
 
 /// Cola compartida de archivos por borrar del almacenamiento privado
