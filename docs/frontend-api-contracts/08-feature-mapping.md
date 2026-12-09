@@ -79,8 +79,8 @@ Reglas y ejemplos: [`src/modules/offers/README.md`](../../src/modules/offers/REA
 | RF                            | Estado | Contrato                                                                                                                |
 | ----------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- |
 | RF-25 Visita y cobro          | ✅     | #83, #84                                                                                                                |
-| RF-26 Presupuesto adicional   | ✅     | #86, #88                                                                                                                |
-| RF-27 Rechazo del adicional   | 🟡     | #113: detiene y cierra el pedido, con motivo y aviso; solo queda la visita. La contraoferta (CU-27 A1) no está definida |
+| RF-26 Presupuesto adicional   | ✅     | #86, #88 y #129 (contraoferta de las dos partes, CU-27 A1)                                                              |
+| RF-27 Rechazo del adicional   | ✅     | #113: detiene y cierra el pedido, con motivo y aviso; solo queda la visita. Rechaza quien tiene el turno                |
 | RF-28 Terminado y conformidad | ✅     | #85, #87, #89 y cierre automático a los 7 días                                                                          |
 
 ## 6. Agenda (RF-29 a RF-31)

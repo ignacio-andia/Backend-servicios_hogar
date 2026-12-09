@@ -3,7 +3,7 @@
 Solo se listan endpoints que **existen en el código**. Lo que no aparece aquí no existe: ver [09](09-gaps-and-pending-contracts.md).
 
 - Base: `http://localhost:3000/api`. Todas las rutas siguientes incluyen el prefijo `/api`.
-- Total: **128 endpoints**, las mismas rutas que declaran los controllers. Los números siguen el orden en que se documentaron. Detalle: #82 a #116 y #120 en [10](10-sprint1-endpoints.md); #117 a #119 y #122 en [11](11-worker-recommendations.md); #123 y #124 en el README del módulo de reclamos; #126 a #128 en [12](12-negotiation.md); #121 y #125 en esta página.
+- Total: **129 endpoints**, las mismas rutas que declaran los controllers. Los números siguen el orden en que se documentaron. Detalle: #82 a #116 y #120 en [10](10-sprint1-endpoints.md); #117 a #119 y #122 en [11](11-worker-recommendations.md); #123 y #124 en el README del módulo de reclamos; #126 a #129 en [12](12-negotiation.md); #121 y #125 en esta página.
 
 | Módulo                | Endpoints |
 | --------------------- | --------- |
@@ -15,7 +15,7 @@ Solo se listan endpoints que **existen en el código**. Lo que no aparece aquí 
 | OrdersModule          | 17        |
 | OffersModule          | 14        |
 | NotificationsModule   | 4         |
-| ServiceWorkflowModule | 11        |
+| ServiceWorkflowModule | 12        |
 | ClaimsModule          | 9         |
 | PaymentsModule        | 5         |
 | ReviewsModule         | 9         |
@@ -223,6 +223,7 @@ Vigencia de las ofertas y máximo de rondas, configurables por el administrador 
 | 90  | POST   | `/api/orders/:orderId/cancel-work`                         | ✅     | [10](10-sprint1-endpoints.md) |
 | 91  | POST   | `/api/orders/:orderId/no-show`                             | ✅     | [10](10-sprint1-endpoints.md) |
 | 113 | POST   | `/api/orders/:orderId/additional-budgets/:budgetId/reject` | ✅     | [10](10-sprint1-endpoints.md) |
+| 129 | POST   | `/api/orders/:orderId/additional-budgets/:budgetId/counteroffer` | ✅     | [12](12-negotiation.md)       |
 
 ## ClaimsModule
 

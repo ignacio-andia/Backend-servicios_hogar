@@ -15,8 +15,8 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 
 | Estado                       | RF (56) | RNF (10) |
 | ---------------------------- | ------- | -------- |
-| IMPLEMENTADO Y VERIFICADO    | 35      | 3        |
-| IMPLEMENTADO PARCIALMENTE    | 19      | 3        |
+| IMPLEMENTADO Y VERIFICADO    | 36      | 3        |
+| IMPLEMENTADO PARCIALMENTE    | 18      | 3        |
 | PENDIENTE                    | 2       | 0        |
 | NO APLICA / FUERA DE ALCANCE | 0       | 4        |
 
@@ -50,7 +50,7 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 | RF-24 | Cotización por fotos o visita                    | IMPLEMENTADO Y VERIFICADO | `offers/offers.service.ts`                                                                         | `t/offers.e2e`                                                        | —                                                                                                         |
 | RF-25 | Cobro de la visita                               | IMPLEMENTADO Y VERIFICADO | `service-workflow/service-workflow.service.ts`, `payments/payments.service.ts`                     | `t/service-workflow.e2e`, `t/payments-reviews.e2e`, `t/hardening.e2e` | También tras cancelar, si la visita se realizó.                                                           |
 | RF-26 | Presupuesto adicional                            | IMPLEMENTADO Y VERIFICADO | `service-workflow/service-workflow.service.ts`                                                     | `t/service-workflow.e2e`                                              | —                                                                                                         |
-| RF-27 | Rechazo del adicional                            | IMPLEMENTADO PARCIALMENTE | `service-workflow/service-workflow.service.ts`, `service-workflow/workflow-invariants.hooks.ts`    | `t/hardening.e2e`                                                     | Base implementada (cierra, motivo, aviso, solo la visita). Falta la contraoferta (CU-27 A1), sin definir. |
+| RF-27 | Rechazo del adicional                            | IMPLEMENTADO Y VERIFICADO | `service-workflow/budget-negotiation.ts`, `service-workflow/workflow-invariants.hooks.ts`          | `t/hardening.e2e`, `t/additional-budget-negotiation.e2e`              | Cierra el pedido con motivo y aviso; solo queda la visita. Las dos partes contraofertan (CU-27 A1).       |
 | RF-28 | Terminado y conformidad                          | IMPLEMENTADO Y VERIFICADO | `service-workflow/service-workflow.service.ts`, `service-workflow/conformity-closure.service.ts`   | `t/service-workflow.e2e`, `t/hardening.e2e`                           | «7 días» = 168 h (por confirmar).                                                                         |
 | RF-29 | Días y horarios de atención                      | IMPLEMENTADO Y VERIFICADO | `worker-profile/schedules.ts`                                                                      | `t/worker-profile.e2e`                                                | Por aclaración del docente no limitan las ofertas (difiere del criterio 1).                               |
 | RF-30 | Prevención de cruces                             | IMPLEMENTADO Y VERIFICADO | `offers/offers.service.ts`                                                                         | `t/offers.e2e`                                                        | —                                                                                                         |
