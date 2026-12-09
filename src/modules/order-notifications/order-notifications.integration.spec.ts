@@ -80,7 +80,12 @@ describe('OrderNotificationsIntegration (RF-33)', () => {
         budgetId: 'b1',
         workerId: WORKER,
       },
-      { type: 'ADICIONAL_ACEPTADO', orderId: ORDER, budgetId: 'b1' },
+      {
+        type: 'ADICIONAL_ACEPTADO',
+        orderId: ORDER,
+        budgetId: 'b1',
+        by: 'CLIENTE',
+      },
       {
         type: 'TRABAJO_TERMINADO',
         orderId: ORDER,
@@ -135,6 +140,77 @@ describe('OrderNotificationsIntegration (RF-33)', () => {
         await integration.onWorkflowEvent(event, tx);
         expect(sent().map((n) => n.userId)).toEqual(expected[event.type]);
       }
+    });
+
+    it('CU-27 A1: la contraoferta y la respuesta del adicional van a la otra parte', async () => {
+      const cases: [WorkflowEvent, string, string][] = [
+        [
+          {
+            type: 'ADICIONAL_CONTRAOFERTA',
+            orderId: ORDER,
+            budgetId: 'b1',
+            by: 'CLIENTE',
+            round: 2,
+            amount: '150.00',
+          },
+          WORKER,
+          'PRESUPUESTO_ADICIONAL_CONTRAOFERTA',
+        ],
+        [
+          {
+            type: 'ADICIONAL_CONTRAOFERTA',
+            orderId: ORDER,
+            budgetId: 'b1',
+            by: 'TRABAJADOR',
+            round: 3,
+            amount: '170.00',
+          },
+          CLIENT,
+          'PRESUPUESTO_ADICIONAL_CONTRAOFERTA',
+        ],
+        [
+          {
+            type: 'ADICIONAL_ACEPTADO',
+            orderId: ORDER,
+            budgetId: 'b1',
+            by: 'TRABAJADOR',
+          },
+          CLIENT,
+          'PRESUPUESTO_ADICIONAL_ACEPTADO',
+        ],
+        [
+          {
+            type: 'ADICIONAL_RECHAZADO',
+            orderId: ORDER,
+            budgetId: 'b1',
+            by: 'TRABAJADOR',
+          },
+          CLIENT,
+          'PRESUPUESTO_ADICIONAL_RECHAZADO',
+        ],
+        [
+          {
+            type: 'ADICIONAL_RECHAZADO',
+            orderId: ORDER,
+            budgetId: 'b1',
+            by: 'CLIENTE',
+          },
+          WORKER,
+          'PRESUPUESTO_ADICIONAL_RECHAZADO',
+        ],
+      ];
+      for (const [event, recipient, type] of cases) {
+        create.mockClear();
+        await integration.onWorkflowEvent(event, tx);
+        expect(sent()).toEqual([
+          expect.objectContaining({ userId: recipient, type }),
+        ]);
+      }
+      create.mockClear();
+      await integration.onWorkflowEvent(cases[0][0], tx);
+      const { message } = create.mock.calls[0][1] as { message: string };
+      expect(message).toContain('Bs 150.00');
+      expect(message).toContain('ronda 2');
     });
 
     it('un reclamo nuevo y una inasistencia tambien avisan a los administradores', async () => {

@@ -215,8 +215,21 @@ describe('lectores de la linea de tiempo (RF-32)', () => {
           reason: 'Cambio de tuberia',
           materials: 'Tubo',
           status: 'ACEPTADO',
+          round: 1,
+          maxRounds: 3,
+          turn: 'CLIENTE',
+          respondedBy: 'CLIENTE',
           respondedAt: D('2026-11-25T12:00:00Z'),
           createdAt: D('2026-11-25T11:00:00Z'),
+          rounds: [
+            {
+              round: 1,
+              party: 'TRABAJADOR',
+              amount: '50.00',
+              note: null,
+              createdAt: D('2026-11-25T11:00:00Z'),
+            },
+          ],
         },
         {
           id: 'b2',
@@ -225,8 +238,21 @@ describe('lectores de la linea de tiempo (RF-32)', () => {
           reason: 'x',
           materials: 'y',
           status: 'PENDIENTE',
+          round: 1,
+          maxRounds: 3,
+          turn: 'CLIENTE',
+          respondedBy: null,
           respondedAt: null,
           createdAt: D('2026-11-25T13:00:00Z'),
+          rounds: [
+            {
+              round: 1,
+              party: 'TRABAJADOR',
+              amount: '10.00',
+              note: null,
+              createdAt: D('2026-11-25T13:00:00Z'),
+            },
+          ],
         },
       ]),
       getExecution: vi.fn().mockResolvedValue({
@@ -252,6 +278,124 @@ describe('lectores de la linea de tiempo (RF-32)', () => {
     ]);
     expect(events[0].summary).toContain('Bs 30.00');
     expect(events.every((e) => e.source === 'workflow')).toBe(true);
+  });
+
+  it('CU-27 A1: muestra cada contraoferta y quien acepto el adicional', async () => {
+    const workflow = {
+      getVisit: vi.fn().mockResolvedValue(null),
+      listAdditionalBudgets: vi.fn().mockResolvedValue([
+        {
+          id: 'b1',
+          orderId: 'o1',
+          amount: '80.00',
+          reason: 'Cambio de tuberia',
+          materials: 'Tubo',
+          status: 'ACEPTADO',
+          round: 3,
+          maxRounds: 3,
+          turn: 'CLIENTE',
+          respondedBy: 'CLIENTE',
+          respondedAt: D('2026-11-25T14:00:00Z'),
+          createdAt: D('2026-11-25T11:00:00Z'),
+          rounds: [
+            {
+              round: 1,
+              party: 'TRABAJADOR',
+              amount: '100.00',
+              note: null,
+              createdAt: D('2026-11-25T11:00:00Z'),
+            },
+            {
+              round: 2,
+              party: 'CLIENTE',
+              amount: '60.00',
+              note: 'Tengo el tubo',
+              createdAt: D('2026-11-25T12:00:00Z'),
+            },
+            {
+              round: 3,
+              party: 'TRABAJADOR',
+              amount: '80.00',
+              note: null,
+              createdAt: D('2026-11-25T13:00:00Z'),
+            },
+          ],
+        },
+        {
+          id: 'b2',
+          orderId: 'o1',
+          amount: '40.00',
+          reason: 'x',
+          materials: 'y',
+          status: 'RECHAZADO',
+          round: 2,
+          maxRounds: 3,
+          turn: 'TRABAJADOR',
+          respondedBy: 'TRABAJADOR',
+          respondedAt: D('2026-11-25T16:00:00Z'),
+          createdAt: D('2026-11-25T15:00:00Z'),
+          rounds: [
+            {
+              round: 1,
+              party: 'TRABAJADOR',
+              amount: '70.00',
+              note: null,
+              createdAt: D('2026-11-25T15:00:00Z'),
+            },
+            {
+              round: 2,
+              party: 'CLIENTE',
+              amount: '40.00',
+              note: null,
+              createdAt: D('2026-11-25T15:30:00Z'),
+            },
+          ],
+        },
+      ]),
+      getExecution: vi.fn().mockResolvedValue(null),
+      getNoShowReport: vi.fn().mockResolvedValue(null),
+    } as unknown as WorkflowQueryService;
+    const events = await new WorkflowTimelineSource(workflow).listEvents(
+      db,
+      context('c1'),
+    );
+    expect(events.map((e) => [e.type, e.actor, e.summary] as const)).toEqual([
+      [
+        'ADICIONAL_PROPUESTO',
+        expect.objectContaining({ role: 'TRABAJADOR' }),
+        'Presupuesto adicional propuesto: Bs 100.00',
+      ],
+      [
+        'ADICIONAL_CONTRAOFERTA',
+        expect.objectContaining({ role: 'CLIENTE' }),
+        'Contraoferta del presupuesto adicional (ronda 2): Bs 60.00',
+      ],
+      [
+        'ADICIONAL_CONTRAOFERTA',
+        expect.objectContaining({ role: 'TRABAJADOR' }),
+        'Contraoferta del presupuesto adicional (ronda 3): Bs 80.00',
+      ],
+      [
+        'ADICIONAL_ACEPTADO',
+        expect.objectContaining({ role: 'CLIENTE' }),
+        'Presupuesto adicional aceptado: Bs 80.00',
+      ],
+      [
+        'ADICIONAL_PROPUESTO',
+        expect.objectContaining({ role: 'TRABAJADOR' }),
+        'Presupuesto adicional propuesto: Bs 70.00',
+      ],
+      [
+        'ADICIONAL_CONTRAOFERTA',
+        expect.objectContaining({ role: 'CLIENTE' }),
+        'Contraoferta del presupuesto adicional (ronda 2): Bs 40.00',
+      ],
+      [
+        'ADICIONAL_RECHAZADO',
+        expect.objectContaining({ role: 'TRABAJADOR' }),
+        'Presupuesto adicional rechazado: Bs 40.00',
+      ],
+    ]);
   });
 
   it('Payments: constancia del servicio y una entrada por declaracion', async () => {

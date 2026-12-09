@@ -1,5 +1,9 @@
 import { ConflictException } from '@nestjs/common';
-import { OrderStatus, RoleName } from '../../generated/prisma/enums.js';
+import {
+  OfferParty,
+  OrderStatus,
+  RoleName,
+} from '../../generated/prisma/enums.js';
 import type { OrderActor } from '../orders/order-history.js';
 import { OrderLifecycleRegistry } from '../orders/order-lifecycle.registry.js';
 import { WorkflowInvariantHooks } from './workflow-invariants.hooks.js';
@@ -117,6 +121,73 @@ describe('CERRADO desde TERMINADO: conformidad o cierre automatico', () => {
   ])('rechaza %s (409)', async (_case, actor, execution) => {
     await expect(close(actor, execution)).rejects.toThrow(
       /conformidad del cliente o el cierre automatico/,
+    );
+  });
+});
+
+describe('CERRADO desde PRESUPUESTO_ADICIONAL_PENDIENTE: rechazo de una parte (RF-27, CU-27 A1)', () => {
+  /** El adicional rechazado y quien lo rechazo; `pending` cuenta los PENDIENTE. */
+  const close = (
+    actor: OrderActor,
+    rejectedBy: OfferParty | null,
+    pending = 0,
+  ) => {
+    const lifecycle = new OrderLifecycleRegistry();
+    new WorkflowInvariantHooks(
+      lifecycle,
+      {} as never,
+      {
+        findOrderSummary: vi.fn().mockResolvedValue({
+          clientId: 'cliente',
+          assignedWorkerId: 'trabajador',
+        }),
+      } as never,
+    ).onModuleInit();
+    const count = vi.fn(
+      ({ where }: { where: { status: string; respondedBy?: OfferParty } }) =>
+        Promise.resolve(
+          where.status === 'PENDIENTE'
+            ? pending
+            : rejectedBy !== null && where.respondedBy === rejectedBy
+              ? 1
+              : 0,
+        ),
+    );
+    return lifecycle.runBeforeTransition(
+      {
+        orderId: ORDER,
+        fromStatus: OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE,
+        toStatus: OrderStatus.CERRADO,
+        actor,
+      },
+      { additionalBudget: { count } } as never,
+    );
+  };
+
+  it('el cliente dueno que rechazo la propuesta', async () => {
+    await expect(close(client, OfferParty.CLIENTE)).resolves.not.toThrow();
+  });
+
+  it('el trabajador asignado que rechazo la contraoferta', async () => {
+    await expect(close(worker, OfferParty.TRABAJADOR)).resolves.not.toThrow();
+  });
+
+  it.each<[string, OrderActor, OfferParty | null, number]>([
+    ['el trabajador si rechazo el cliente', worker, OfferParty.CLIENTE, 0],
+    ['el cliente si rechazo el trabajador', client, OfferParty.TRABAJADOR, 0],
+    [
+      'otro trabajador',
+      user('otro', RoleName.TRABAJADOR),
+      OfferParty.TRABAJADOR,
+      0,
+    ],
+    ['otro cliente', user('otro', RoleName.CLIENTE), OfferParty.CLIENTE, 0],
+    ['el sistema', system('PRUEBA'), OfferParty.CLIENTE, 0],
+    ['sin rechazo registrado', client, null, 0],
+    ['con otro adicional pendiente', client, OfferParty.CLIENTE, 1],
+  ])('rechaza %s (409)', async (_case, actor, rejectedBy, pending) => {
+    await expect(close(actor, rejectedBy, pending)).rejects.toThrow(
+      /falta el rechazo del presupuesto adicional/,
     );
   });
 });
