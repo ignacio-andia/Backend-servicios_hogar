@@ -10,7 +10,7 @@ Documentación técnica de los contratos **reales** entre el backend NestJS de S
 
 | Archivo                                                              | Contenido                                                                                |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [01-endpoints-inventory.md](01-endpoints-inventory.md)               | Inventario completo de los 125 endpoints existentes                                      |
+| [01-endpoints-inventory.md](01-endpoints-inventory.md)               | Inventario completo de los 128 endpoints existentes                                      |
 | [02-request-dtos.md](02-request-dtos.md)                             | DTOs de entrada, validaciones y ejemplos                                                 |
 | [03-response-models.md](03-response-models.md)                       | Modelos de respuesta reales y ejemplos JSON                                              |
 | [04-enums-and-states.md](04-enums-and-states.md)                     | Enumeraciones, estados y transiciones comprobadas                                        |
@@ -21,6 +21,7 @@ Documentación técnica de los contratos **reales** entre el backend NestJS de S
 | [09-gaps-and-pending-contracts.md](09-gaps-and-pending-contracts.md) | Faltantes, inconsistencias y contratos pendientes                                        |
 | [10-sprint1-endpoints.md](10-sprint1-endpoints.md)                   | Flujo del trabajo, reclamos, pagos, calificaciones, agenda y seguimiento (#82–#116, #120) |
 | [11-worker-recommendations.md](11-worker-recommendations.md)         | Recomendación de trabajadores y sus criterios (#117–#119, #122)                          |
+| [12-negotiation.md](12-negotiation.md)                               | Vigencia de las ofertas y máximo de rondas configurables (#126–#128)                      |
 
 ## Cómo usar esta documentación
 

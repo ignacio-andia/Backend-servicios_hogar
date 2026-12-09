@@ -15,8 +15,8 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 
 | Estado                       | RF (56) | RNF (10) |
 | ---------------------------- | ------- | -------- |
-| IMPLEMENTADO Y VERIFICADO    | 34      | 3        |
-| IMPLEMENTADO PARCIALMENTE    | 20      | 3        |
+| IMPLEMENTADO Y VERIFICADO    | 35      | 3        |
+| IMPLEMENTADO PARCIALMENTE    | 19      | 3        |
 | PENDIENTE                    | 2       | 0        |
 | NO APLICA / FUERA DE ALCANCE | 0       | 4        |
 
@@ -46,7 +46,7 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 | RF-20 | Aceptar, rechazar o contraofertar                | IMPLEMENTADO PARCIALMENTE | `offers/offers.service.ts`                                                                         | `t/offers.e2e`                                                        | No existe el estado «Sin acuerdo»: el pedido vuelve a Publicado (decisión del equipo; criterio 2).        |
 | RF-21 | Historial de la negociación                      | IMPLEMENTADO Y VERIFICADO | `offers/offers.service.ts`, `timeline/timeline.service.ts`                                         | `t/offers.e2e`, `t/payments-reviews.e2e`                              | —                                                                                                         |
 | RF-22 | Condiciones claras antes de aceptar              | IMPLEMENTADO Y VERIFICADO | `offers/offer-views.ts`                                                                            | `t/offers.e2e`                                                        | —                                                                                                         |
-| RF-23 | Vigencia y máximo de rondas                      | IMPLEMENTADO PARCIALMENTE | `offers/offers.rules.ts`                                                                           | `t/offers.e2e`                                                        | 24 h y 3 rondas fijas: no configurables («por confirmar»; valores «propuestos»).                          |
+| RF-23 | Vigencia y máximo de rondas                      | IMPLEMENTADO Y VERIFICADO | `offers/negotiation-settings.service.ts`                                                           | `t/negotiation-settings.e2e`                                          | Configurables por el administrador (por defecto 24 h y 3 rondas); cada oferta guarda los suyos.           |
 | RF-24 | Cotización por fotos o visita                    | IMPLEMENTADO Y VERIFICADO | `offers/offers.service.ts`                                                                         | `t/offers.e2e`                                                        | —                                                                                                         |
 | RF-25 | Cobro de la visita                               | IMPLEMENTADO Y VERIFICADO | `service-workflow/service-workflow.service.ts`, `payments/payments.service.ts`                     | `t/service-workflow.e2e`, `t/payments-reviews.e2e`, `t/hardening.e2e` | También tras cancelar, si la visita se realizó.                                                           |
 | RF-26 | Presupuesto adicional                            | IMPLEMENTADO Y VERIFICADO | `service-workflow/service-workflow.service.ts`                                                     | `t/service-workflow.e2e`                                              | —                                                                                                         |

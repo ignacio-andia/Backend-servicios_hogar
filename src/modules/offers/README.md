@@ -2,7 +2,7 @@
 
 Guía de mantenimiento e integración del módulo de ofertas (primera entrega, T6.1 a T6.6).
 
-- **Contratos HTTP** (tablas de endpoints, DTO, modelos, enums, permisos y tipos Angular): en [`docs/frontend-api-contracts/`](../../../docs/frontend-api-contracts/README.md), endpoints **#69 a #79**. Este README no los repite campo por campo: explica las reglas y cómo usarlos.
+- **Contratos HTTP** (tablas de endpoints, DTO, modelos, enums, permisos y tipos Angular): en [`docs/frontend-api-contracts/`](../../../docs/frontend-api-contracts/README.md), endpoints **#69 a #79** y, para los parámetros de negociación (RF-23), **#126 a #128** ([12](../../../docs/frontend-api-contracts/12-negotiation.md)). Este README no los repite campo por campo: explica las reglas y cómo usarlos.
 - **Código:** `src/modules/offers/`. Modelo y migración: `prisma/schema.prisma` (`Offer`, `OfferEvent`) y `prisma/migrations/20261124000000_create_offers/`.
 
 ## 1. Qué hace y qué no
@@ -10,10 +10,11 @@ Guía de mantenimiento e integración del módulo de ofertas (primera entrega, T
 | Implementado                                                  | Pendiente conocido (no existe)                              |
 | ------------------------------------------------------------- | ----------------------------------------------------------- |
 | Crear y consultar ofertas (trabajador y cliente)              | —                                                           |
-| Contraofertas por turnos, hasta 3 rondas                      | Endpoint propio de ofertas para el administrador            |
-| Rechazo (cliente), retiro (trabajador) y aceptación (cliente) | Parámetros de vigencia y rondas configurables (RF-23)       |
+| Contraofertas por turnos, hasta el máximo de rondas (RF-23)   | Endpoint propio de ofertas para el administrador            |
+| Rechazo (cliente), retiro (trabajador) y aceptación (cliente) | —                                                           |
 | Asignación del trabajador al aceptar (`ACORDADO`)             | —                                                           |
-| Vencimiento automático a las 24 horas                         | `SIN_ACUERDO` como estado del pedido (decisión: no se usa)  |
+| Vencimiento automático al cumplirse la vigencia               | `SIN_ACUERDO` como estado del pedido (decisión: no se usa)  |
+| Vigencia y rondas configurables por el administrador (RF-23)  | —                                                           |
 | Cierre por pedido cancelado o vencido y por suspensiones      | Cierre de ofertas al **desactivar** (`INACTIVO`) una cuenta |
 | Control de cruces con trabajos ya acordados (RF-30)           | Qué pasa con un acuerdo si se suspende una parte (RF-34)    |
 | Enlace de WhatsApp entre las partes (T6.6)                    | Chat interno (decisión del docente: no en esta entrega)     |
@@ -28,7 +29,7 @@ Guía de mantenimiento e integración del módulo de ofertas (primera entrega, T
 | `ACEPTADA`   | El cliente la aceptó: el pedido pasó a `ACORDADO`                              | ✘                          |
 | `RECHAZADA`  | El cliente la rechazó                                                          | ✘                          |
 | `RETIRADA`   | El trabajador la retiró                                                        | ✘                          |
-| `VENCIDA`    | Pasaron 24 horas sin respuesta, o venció el pedido                             | ✘                          |
+| `VENCIDA`    | Pasó la vigencia sin respuesta, o venció el pedido                             | ✘                          |
 | `SIN_EFECTO` | Se aceptó otra oferta, se canceló el pedido o se suspendió una cuenta o perfil | ✘                          |
 
 - Todo estado distinto de `VIGENTE` es **final**: la base de datos impide reabrir o modificar una oferta cerrada (trigger `offers_guard`).
@@ -54,7 +55,7 @@ Offers nunca escribe el estado ni el trabajador asignado del pedido: usa `Orders
 - El pedido debe ser **visible** para él: su zona, una categoría que esté entre sus especialidades **actuales**, zona y categoría activas, cliente activo, pedido `PUBLICADO` o `EN_NEGOCIACION` sin vencer y **no propio** (RN-14). Si no, **404** (igual que un pedido inexistente).
 - Datos: `amount` > 0; `requiresVisit` con `visitCost` (≥ 0, `"0"` = gratis) solo si requiere visita; `materialsIncluded`; `proposedStartAt` futuro; `estimatedDurationMinutes` ≥ 1.
 - **El horario de atención no limita las ofertas** (aclaración del docente): el trabajador oferta a cualquier hora y negocia el horario con el cliente.
-- Nace `VIGENTE`, ronda 1, turno del `CLIENTE`, vigencia de **24 horas** con el reloj de la BD, y su evento `PROPUESTA`.
+- Nace `VIGENTE`, ronda 1, turno del `CLIENTE` y su evento `PROPUESTA`. Guarda los **parámetros de negociación vigentes** (`validityHours` y `maxRounds`, RF-23) y vence `validityHours` horas después, con el reloj de la BD.
 - **Una oferta por trabajador y pedido**:
   - con otra `VIGENTE` sin vencer: 409;
   - si alguna anterior quedó `ACEPTADA`, `RECHAZADA`, `RETIRADA` o `SIN_EFECTO`: 409 (no puede volver a ofertar);
@@ -62,11 +63,17 @@ Offers nunca escribe el estado ni el trabajador asignado del pedido: usa `Orders
 
 ### Contraofertas (RF-20, RF-23)
 
-- La propuesta inicial es la ronda 1; la primera contraoferta, la 2; la segunda, la **3** (máximo).
+- La propuesta inicial es la ronda 1 y cada contraoferta suma una, hasta `maxRounds` (el que guardó la oferta; por defecto 3).
 - **Turnos alternos:** tras la propuesta responde el cliente; cada contraoferta pasa el turno a la otra parte. Fuera de turno: 409.
 - **Solo cambia el monto.** Visita, materiales, horario y duración son los de la oferta original (la BD lo impone).
-- Cada contraoferta **reinicia la vigencia de 24 horas**.
-- En la ronda 3 ya no hay contraofertas: quien tiene el turno solo puede aceptar o rechazar (o el trabajador retirar).
+- Cada contraoferta **reinicia la vigencia** (`validityHours` de la oferta).
+- En la ronda `maxRounds` ya no hay contraofertas: quien tiene el turno solo puede aceptar o rechazar (o el trabajador retirar). Con `maxRounds` = 1 no hay contraofertas.
+
+### Parámetros de negociación (RF-23)
+
+- La vigencia de las ofertas (1 a 168 horas) y el máximo de rondas (1 a 10) los configura el administrador (#126 a #128). Por defecto: 24 horas y 3 rondas (versión 1, que crea la migración `20261207000000_negotiation_settings`).
+- Cada cambio crea una **versión nueva** en `negotiation_settings` (solo inserción) y queda en la bitácora (`CONFIGURACION_NEGOCIACION`). La vigente es la de número mayor.
+- **Cada oferta guarda los parámetros vigentes al crearse**: un cambio posterior no altera una negociación en curso (la BD impide modificarlos, trigger `offers_guard`). Las ofertas anteriores a la migración quedan con 24 h y 3 rondas.
 - Además exige: oferta `VIGENTE` sin vencer, pedido `PUBLICADO` o `EN_NEGOCIACION` sin vencer, zona y categoría activas, cliente activo y trabajador aprobado (un cambio de zona pendiente no lo impide). **No** exige la especialidad de la categoría actual (si el cliente cambió la categoría, la negociación existente continúa).
 
 ### Rechazo y retiro
@@ -326,17 +333,18 @@ El estado puede cambiar sin intervención del usuario (vencimiento automático, 
 
 ### Archivos
 
-| Archivo                       | Responsabilidad                                                                                             |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `offers.controller.ts`        | Rutas y roles (sin lógica)                                                                                  |
-| `offers.service.ts`           | Crear, contraofertar, rechazar, retirar, aceptar, cerrar por eventos externos, vencer, consultar y contacto |
-| `offer-negotiation.ts`        | Reglas puras sobre la oferta bloqueada (turno, ronda, vigencia, cruces de horario)                          |
-| `offer-views.ts`              | Vistas, estado efectivo y filtro por estado                                                                 |
-| `offer-contact.ts`            | Normalización del teléfono, mensaje y enlace de WhatsApp                                                    |
-| `offer-expiration.service.ts` | Tarea programada de vencimiento                                                                             |
-| `offers-closure.hooks.ts`     | Registro en los puntos de extensión de otros módulos                                                        |
-| `offers.rules.ts`             | Constantes: 24 h, 3 rondas, motivos y procesos del sistema                                                  |
-| `dto/`                        | `CreateOfferDto`, `CounterOfferDto`, `ListOffersQueryDto`, `ListReceivedOffersQueryDto`                     |
+| Archivo                       | Responsabilidad                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `offers.controller.ts`        | Rutas y roles (sin lógica)                                                                                              |
+| `offers.service.ts`           | Crear, contraofertar, rechazar, retirar, aceptar, cerrar por eventos externos, vencer, consultar y contacto             |
+| `offer-negotiation.ts`        | Reglas puras sobre la oferta bloqueada (turno, ronda, vigencia, cruces de horario)                                      |
+| `offer-views.ts`              | Vistas, estado efectivo y filtro por estado                                                                             |
+| `offer-contact.ts`            | Normalización del teléfono, mensaje y enlace de WhatsApp                                                                |
+| `offer-expiration.service.ts` | Tarea programada de vencimiento                                                                                         |
+| `offers-closure.hooks.ts`     | Registro en los puntos de extensión de otros módulos                                                                    |
+| `offers.rules.ts`             | Constantes: valores por defecto y límites de la negociación, motivos y procesos del sistema                             |
+| `negotiation-settings.*`      | RF-23: parámetros de negociación versionados (servicio, controlador, vistas) y su bitácora                              |
+| `dto/`                        | `CreateOfferDto`, `CounterOfferDto`, `ListOffersQueryDto`, `ListReceivedOffersQueryDto`, `UpdateNegotiationSettingsDto` |
 
 ### Dependencias (sin ciclos: ninguno de estos módulos importa OffersModule)
 
@@ -346,6 +354,7 @@ El estado puede cambiar sin intervención del usuario (vencimiento automático, 
 | WorkerProfileModule | `ApprovedWorkerGuard`, `WorkerProfileService.lockApprovedWorkerForAgreedWork`, `WorkerActiveWorkRegistry` (`lockWorker` y fuente `OFERTAS`), `WorkerProfileStatusRegistry`                                                                       |
 | UsersModule         | `UsersService.findByIdForShare` y `findById`, `AccountStatusRegistry`                                                                                                                                                                            |
 | CatalogsModule      | `CatalogsService.findByIdsForShare`                                                                                                                                                                                                              |
+| AuditModule         | `AuditService.record` (cambios de los parámetros de negociación)                                                                                                                                                                                 |
 
 ### Orden de bloqueos
 

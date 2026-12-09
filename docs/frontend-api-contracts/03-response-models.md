@@ -667,15 +667,17 @@ Al editar (#47) los avisos solo se calculan si cambió la descripción; si no, `
 | -------------------------- | ------------- | -------- | --------------------------------------------------------------------------------- |
 | `id`, `orderId`            | string        | no       |                                                                                   |
 | `status`                   | `OfferStatus` | no       | **Estado efectivo**: una `VIGENTE` con `expiresAt` cumplido se devuelve `VENCIDA` |
-| `round`                    | number        | no       | 1 (propuesta), 2 o 3 (contraofertas)                                              |
+| `round`                    | number        | no       | 1 (propuesta) y luego las contraofertas, hasta `maxRounds`                        |
 | `amount`                   | string        | no       | Monto vigente, 2 decimales                                                        |
 | `turn`                     | `OfferParty`  | no       | Quién debe responder                                                              |
+| `validityHours`            | number        | no       | RF-23: horas de vigencia que guardó la oferta al crearse (ver [12](12-negotiation.md)) |
+| `maxRounds`                | number        | no       | RF-23: rondas que guardó la oferta al crearse                                     |
 | `requiresVisit`            | boolean       | no       |                                                                                   |
 | `visitCost`                | string        | **sí**   | `null` sin visita; `"0.00"` visita gratis                                         |
 | `materialsIncluded`        | boolean       | no       |                                                                                   |
 | `proposedStartAt`          | string        | no       | Inicio propuesto (UTC)                                                            |
 | `estimatedDurationMinutes` | number        | no       |                                                                                   |
-| `expiresAt`                | string        | no       | Vigencia: 24 h desde la última propuesta o contraoferta                           |
+| `expiresAt`                | string        | no       | Vigencia: `validityHours` desde la última propuesta o contraoferta                |
 | `closedAt`                 | string        | **sí**   | `null` mientras está `VIGENTE`                                                    |
 | `createdAt`, `updatedAt`   | string        | no       |                                                                                   |
 
