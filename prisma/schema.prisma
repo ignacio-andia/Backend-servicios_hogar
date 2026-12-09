@@ -67,6 +67,9 @@ model User {
   /// Parametros de negociacion (RF-23): solo relacion inversa.
   negotiationSettings NegotiationSettings[] @relation("NegotiationSettingsAuthor")
 
+  /// Rondas de la negociacion de un adicional (CU-27 A1): solo relacion inversa.
+  additionalBudgetRounds AdditionalBudgetRound[] @relation("AdditionalBudgetRoundAuthor")
+
   @@index([status])
   @@map("users")
 }
@@ -676,6 +679,8 @@ enum NotificationType {
   PRESUPUESTO_ADICIONAL_PROPUESTO
   PRESUPUESTO_ADICIONAL_ACEPTADO
   PRESUPUESTO_ADICIONAL_RECHAZADO
+  /// CU-27 A1: contraoferta del presupuesto adicional, para la otra parte.
+  PRESUPUESTO_ADICIONAL_CONTRAOFERTA
   TRABAJO_TERMINADO
   CONFORMIDAD_CONFIRMADA
   PEDIDO_CERRADO_POR_PLAZO
@@ -752,7 +757,7 @@ enum AdditionalBudgetStatus {
   ACEPTADO
   RECHAZADO
   /// Estado terminal: el pedido se cancelo con el adicional aun PENDIENTE. No
-  /// fue aceptado ni rechazado por el cliente (respondedAt queda null) y ya no
+  /// fue aceptado ni rechazado (respondedAt y respondedBy quedan null) y ya no
   /// puede aceptarse. Lo escribe un hook al evento CANCELADO.
   SIN_EFECTO_POR_CANCELACION
 }
@@ -763,17 +768,49 @@ enum AdditionalBudgetStatus {
 model AdditionalBudget {
   id          String                 @id @default(uuid()) @db.Uuid
   orderId     String                 @map("order_id") @db.Uuid
+  /// Monto vigente: el de la ultima propuesta o contraoferta (CU-27 A1). Si se
+  /// acepta, es el monto acordado del adicional.
   amount      Decimal                @db.Decimal(10, 2)
   reason      String                 @db.VarChar(1000)
   materials   String                 @db.VarChar(1000)
   status      AdditionalBudgetStatus @default(PENDIENTE)
+  /// CU-27 A1: ronda actual (1 la propuesta del trabajador, luego las
+  /// contraofertas), a quien le toca responder y el maximo de rondas vigente
+  /// al proponerlo (RF-23). Lo escribe ServiceWorkflowService.
+  round       Int                    @default(1) @db.SmallInt
+  turn        OfferParty             @default(CLIENTE)
+  maxRounds   Int                    @default(3) @map("max_rounds") @db.SmallInt
+  /// Quien acepto o rechazo; null mientras esta PENDIENTE o si quedo sin efecto.
+  respondedBy OfferParty?            @map("responded_by")
   respondedAt DateTime?              @map("responded_at") @db.Timestamptz(3)
   createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order  Order                   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  rounds AdditionalBudgetRound[]
 
   @@index([orderId, status])
   @@map("additional_budgets")
+}
+
+/// CU-27 A1: propuesta y contraofertas de un presupuesto adicional, una por
+/// ronda (solo insercion). Las rondas impares son del trabajador y las pares
+/// del cliente.
+model AdditionalBudgetRound {
+  id          String     @id @default(uuid()) @db.Uuid
+  budgetId    String     @map("budget_id") @db.Uuid
+  round       Int        @db.SmallInt
+  party       OfferParty
+  amount      Decimal    @db.Decimal(10, 2)
+  /// Comentario opcional de quien propone (por ejemplo, por que ese monto).
+  note        String?    @db.VarChar(500)
+  createdById String     @map("created_by_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  budget    AdditionalBudget @relation(fields: [budgetId], references: [id], onDelete: Restrict)
+  createdBy User             @relation("AdditionalBudgetRoundAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([budgetId, round])
+  @@map("additional_budget_rounds")
 }
 
 /// Ejecucion del trabajo (RF-28): inicio, fin, plazo de conformidad (RN-10) y
