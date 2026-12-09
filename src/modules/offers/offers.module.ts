@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../prisma/prisma.module.js';
+import { AuditModule } from '../audit/audit.module.js';
 import { CatalogsModule } from '../catalogs/catalogs.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { UsersModule } from '../users/users.module.js';
@@ -10,6 +11,8 @@ import { OffersAcceptedOfferSource } from './offers-accepted-offer.source.js';
 import { OffersActiveWorkSource } from './offers-active-work.source.js';
 import { OffersOpenNegotiationSource } from './offers-open-negotiation.source.js';
 import { OffersClosureHooks } from './offers-closure.hooks.js';
+import { NegotiationSettingsController } from './negotiation-settings.controller.js';
+import { NegotiationSettingsService } from './negotiation-settings.service.js';
 import { OffersController } from './offers.controller.js';
 import { OffersService } from './offers.service.js';
 
@@ -24,16 +27,19 @@ import { OffersService } from './offers.service.js';
  * RF-13: registra la fuente OFERTAS (OffersActiveWorkSource) y responde a
  * OrdersModule si una asignacion continua una negociacion abierta
  * (OffersOpenNegotiationSource).
+ * RF-23: NegotiationSettingsService guarda la vigencia y el maximo de rondas
+ * (versionados, con bitacora); tambien los usa ServiceWorkflowModule.
  */
 @Module({
   imports: [
     PrismaModule,
+    AuditModule,
     UsersModule,
     CatalogsModule,
     OrdersModule,
     WorkerProfileModule,
   ],
-  controllers: [OffersController],
+  controllers: [OffersController, NegotiationSettingsController],
   providers: [
     OffersService,
     OfferExpirationService,
@@ -42,7 +48,8 @@ import { OffersService } from './offers.service.js';
     OffersActiveWorkSource,
     OffersOpenNegotiationSource,
     OffersAcceptedOfferSource,
+    NegotiationSettingsService,
   ],
-  exports: [OffersService, OfferEventRegistry],
+  exports: [OffersService, OfferEventRegistry, NegotiationSettingsService],
 })
 export class OffersModule {}
