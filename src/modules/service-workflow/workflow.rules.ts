@@ -33,6 +33,8 @@ export function isConformityWindowOver(now: Date, deadline: Date): boolean {
 // Longitudes (columnas de la BD).
 export const BUDGET_REASON_MAX_LENGTH = 1000;
 export const BUDGET_MATERIALS_MAX_LENGTH = 1000;
+/** CU-27 A1: comentario opcional de una contraoferta del adicional. */
+export const BUDGET_COUNTER_NOTE_MAX_LENGTH = 500;
 export const NO_SHOW_DESCRIPTION_MAX_LENGTH = 1000;
 
 /** Monto con hasta 8 enteros y 2 decimales (Decimal(10,2)); > 0 se valida aparte. */

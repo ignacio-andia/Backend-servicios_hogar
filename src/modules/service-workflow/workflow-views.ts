@@ -1,9 +1,12 @@
 import type {
   AdditionalBudget,
+  AdditionalBudgetRound,
   AdditionalBudgetStatus,
   NoShowReport,
+  OfferParty,
   OrderExecution,
   OrderVisit,
+  Prisma,
 } from '../../generated/prisma/client.js';
 
 // Vistas HTTP del ciclo de vida del trabajo. Montos como texto decimal; nunca
@@ -16,16 +19,43 @@ export interface VisitView {
   visitCost: string | null;
 }
 
+/** CU-27 A1: la propuesta (ronda 1) o una contraoferta del adicional. */
+export interface AdditionalBudgetRoundView {
+  round: number;
+  party: OfferParty;
+  amount: string;
+  note: string | null;
+  createdAt: Date;
+}
+
 export interface AdditionalBudgetView {
   id: string;
   orderId: string;
+  /** Monto vigente: el de la ultima ronda (el acordado si se acepto). */
   amount: string;
   reason: string;
   materials: string;
   status: AdditionalBudgetStatus;
+  /** CU-27 A1: ronda actual, maximo de rondas y a quien le toca responder. */
+  round: number;
+  maxRounds: number;
+  turn: OfferParty;
+  /** Quien acepto o rechazo (null si sigue pendiente o quedo sin efecto). */
+  respondedBy: OfferParty | null;
   respondedAt: Date | null;
   createdAt: Date;
+  /** Propuesta y contraofertas, de la primera a la ultima. */
+  rounds: AdditionalBudgetRoundView[];
 }
+
+/** Incluir siempre las rondas al leer un adicional para la vista. */
+export const BUDGET_INCLUDE = {
+  rounds: { orderBy: { round: 'asc' } },
+} satisfies Prisma.AdditionalBudgetInclude;
+
+export type BudgetWithRounds = AdditionalBudget & {
+  rounds: AdditionalBudgetRound[];
+};
 
 export interface ExecutionView {
   orderId: string;
@@ -51,7 +81,7 @@ export function toVisitView(visit: OrderVisit): VisitView {
   };
 }
 
-export function toBudgetView(budget: AdditionalBudget): AdditionalBudgetView {
+export function toBudgetView(budget: BudgetWithRounds): AdditionalBudgetView {
   return {
     id: budget.id,
     orderId: budget.orderId,
@@ -59,8 +89,19 @@ export function toBudgetView(budget: AdditionalBudget): AdditionalBudgetView {
     reason: budget.reason,
     materials: budget.materials,
     status: budget.status,
+    round: budget.round,
+    maxRounds: budget.maxRounds,
+    turn: budget.turn,
+    respondedBy: budget.respondedBy,
     respondedAt: budget.respondedAt,
     createdAt: budget.createdAt,
+    rounds: budget.rounds.map((round) => ({
+      round: round.round,
+      party: round.party,
+      amount: round.amount.toFixed(2),
+      note: round.note,
+      createdAt: round.createdAt,
+    })),
   };
 }
 

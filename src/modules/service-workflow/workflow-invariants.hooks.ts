@@ -4,6 +4,7 @@ import {
   Prisma,
 } from '../../generated/prisma/client.js';
 import {
+  OfferParty,
   OrderActorType,
   OrderStatus,
   RoleName,
@@ -146,19 +147,33 @@ export class WorkflowInvariantHooks implements OnModuleInit {
       }
       case OrderStatus.CERRADO: {
         if (fromStatus === OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE) {
+          // RF-27 y CU-27 A1: cierra el rechazo de quien tenia el turno, el
+          // cliente dueno o el trabajador asignado (tras una contraoferta).
           const order = await this.orders.findOrderSummary(tx, orderId);
-          const rejected = await tx.additionalBudget.count({
-            where: { orderId, status: AdditionalBudgetStatus.RECHAZADO },
-          });
+          const party =
+            actor.type !== OrderActorType.USUARIO
+              ? null
+              : actor.role === RoleName.CLIENTE &&
+                  actor.userId === order?.clientId
+                ? OfferParty.CLIENTE
+                : actor.role === RoleName.TRABAJADOR &&
+                    actor.userId === order?.assignedWorkerId
+                  ? OfferParty.TRABAJADOR
+                  : null;
+          const rejected = party
+            ? await tx.additionalBudget.count({
+                where: {
+                  orderId,
+                  status: AdditionalBudgetStatus.RECHAZADO,
+                  respondedBy: party,
+                },
+              })
+            : 0;
           this.assert(
             orderId,
             toStatus,
-            actor.type === OrderActorType.USUARIO &&
-              actor.role === RoleName.CLIENTE &&
-              actor.userId === order?.clientId &&
-              rejected > 0 &&
-              (await this.pendingBudgets(tx, orderId)) === 0,
-            'falta el rechazo del presupuesto adicional por el cliente',
+            rejected > 0 && (await this.pendingBudgets(tx, orderId)) === 0,
+            'falta el rechazo del presupuesto adicional por el cliente o, tras su contraoferta, por el trabajador asignado',
           );
         } else if (fromStatus === OrderStatus.TERMINADO) {
           const execution = await tx.orderExecution.findUnique({
