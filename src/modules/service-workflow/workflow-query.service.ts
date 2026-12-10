@@ -12,6 +12,7 @@ import { OffersService } from '../offers/offers.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import {
   AdditionalBudgetView,
+  BUDGET_INCLUDE,
   ExecutionView,
   NoShowView,
   toBudgetView,
@@ -180,13 +181,15 @@ export class WorkflowQueryService {
     const budgets = await db.additionalBudget.findMany({
       where: { orderId },
       orderBy: { createdAt: 'asc' },
+      include: BUDGET_INCLUDE,
     });
     return budgets.map(toBudgetView);
   }
 
   /**
-   * RF-27: el pedido se cerro porque el cliente rechazo un presupuesto
-   * adicional (el trabajo no se termino).
+   * RF-27: el pedido se cerro porque no hubo acuerdo en un presupuesto
+   * adicional (lo rechazo el cliente o, tras una contraoferta, el trabajador;
+   * CU-27 A1). El trabajo no se termino.
    */
   async hasRejectedBudget(
     orderId: string,

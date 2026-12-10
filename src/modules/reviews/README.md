@@ -41,8 +41,9 @@ ocultarla y registrar la revisión de su marca.
   (`CALIFICACION`, `APROBACION` o `DESACTIVACION`). Las dos bloquean la fila
   (`FOR UPDATE`): dos administradores no deciden a la vez.
 
-- Un pedido cerrado porque el cliente rechazó un presupuesto adicional
-  (RF-27) no se puede calificar: el trabajo no se terminó (RF-45).
+- Un pedido cerrado por el rechazo de un presupuesto adicional (RF-27, del
+  cliente o del trabajador tras una contraoferta) no se puede calificar: el
+  trabajo no se terminó (RF-45).
 
 ## Búsqueda de trabajadores (RF-16)
 

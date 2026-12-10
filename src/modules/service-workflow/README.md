@@ -16,17 +16,18 @@ historial es `OrderStatusHistory`. Rutas bajo el prefijo global `/api`.
 | ANTICIPO_REGISTRADO                    | VISITA_REALIZADA                | trabajador, `POST visit` (oferta con visita)                          |
 | ANTICIPO_REGISTRADO, VISITA_REALIZADA  | EN_EJECUCION                    | trabajador, `POST start`                                              |
 | VISITA_REALIZADA, EN_EJECUCION         | PRESUPUESTO_ADICIONAL_PENDIENTE | trabajador, `POST additional-budgets`                                 |
-| PRESUPUESTO_ADICIONAL_PENDIENTE        | EN_EJECUCION                    | cliente acepta                                                        |
+| PRESUPUESTO_ADICIONAL_PENDIENTE        | EN_EJECUCION                    | quien tiene el turno acepta (CU-27 A1)                                |
 | EN_EJECUCION                           | TERMINADO                       | trabajador, `POST finish`                                             |
 | TERMINADO                              | CERRADO                         | cliente `confirm-conformity`, o cierre automático al vencer el plazo  |
 | TERMINADO                              | EN_RECLAMO                      | cliente presenta reclamo (`ClaimsModule`)                             |
 | EN_RECLAMO                             | CERRADO                         | administrador registra la decisión                                    |
 | ACORDADO … EN_EJECUCION (no TERMINADO) | CANCELADO                       | cliente, `POST cancel-work`                                           |
-| PRESUPUESTO_ADICIONAL_PENDIENTE        | CERRADO                         | cliente rechaza el adicional (RF-27)                                  |
+| PRESUPUESTO_ADICIONAL_PENDIENTE        | CERRADO                         | quien tiene el turno rechaza (RF-27, CU-27 A1)                        |
 
 El rechazo (RF-27) detiene el trabajo y cierra el pedido: solo queda pendiente
-el cobro de la visita, no hay saldo ni calificación. La contraoferta del
-adicional (CU-27 A1) no está definida.
+el cobro de la visita, no hay saldo ni calificación. Antes de aceptar o
+rechazar, el cliente y el trabajador pueden contraofertar el monto (CU-27 A1,
+ver «Presupuesto adicional: negociación»).
 
 El cobro de una visita ya realizada también se confirma con el pedido
 `CANCELADO`.
@@ -47,7 +48,7 @@ tienen que hacer nada, pero **no pueden** producir estados incoherentes:
 | PRESUPUESTO_ADICIONAL_PENDIENTE                 | exactamente un adicional PENDIENTE                                                                                                                      |
 | TERMINADO                                       | registro de ejecución con fin y plazo, sin adicional pendiente, y que lo declare el trabajador asignado                                                 |
 | CERRADO (desde TERMINADO)                       | trabajo terminado y, además, la conformidad del cliente dueño o el cierre automático con el plazo vencido                                               |
-| CERRADO (desde PRESUPUESTO_ADICIONAL_PENDIENTE) | un adicional RECHAZADO, ninguno pendiente, y que lo declare el cliente dueño                                                                            |
+| CERRADO (desde PRESUPUESTO_ADICIONAL_PENDIENTE) | un adicional RECHAZADO por quien declara el cierre (el cliente dueño o, tras su contraoferta, el trabajador asignado) y ninguno pendiente               |
 | EN_RECLAMO                                      | reclamo ABIERTO (`ClaimsModule`)                                                                                                                        |
 | CERRADO (desde EN_RECLAMO)                      | reclamo RESUELTO con decisión (`ClaimsModule`)                                                                                                          |
 
@@ -62,13 +63,37 @@ módulos de flujo escriben su registro **antes** de llamar a `transition()`.
 
 ## Presupuesto adicional: estados
 
-`PENDIENTE` (esperando al cliente), `ACEPTADO`, `RECHAZADO` (el cliente lo
-rechazó: RF-27) y **`SIN_EFECTO_POR_CANCELACION`**:
+`PENDIENTE` (en negociación: espera a quien tiene el turno), `ACEPTADO`,
+`RECHAZADO` (lo rechazó el cliente o, tras una contraoferta del cliente, el
+trabajador: RF-27) y **`SIN_EFECTO_POR_CANCELACION`**:
 estado terminal que un hook del evento `CANCELADO` aplica a un adicional que
 seguía pendiente cuando el cliente canceló el trabajo. No fue aceptado ni
 rechazado (`respondedAt` queda vacío), ya no puede aceptarse (409) y no suma al
 monto acordado. Un trigger de la BD (`additional_budgets_guard`) impide cambiar
 el estado de un adicional que ya no está PENDIENTE.
+
+## Presupuesto adicional: negociación (CU-27 A1)
+
+Como en las ofertas, el cliente y el trabajador negocian el monto por turnos
+(`budget-negotiation.ts`):
+
+- La propuesta del trabajador es la ronda 1 y deja el turno al cliente. Quien
+  tiene el turno acepta, rechaza o contraoferta; la contraoferta cambia solo el
+  monto (con una nota opcional de hasta 500 caracteres), suma una ronda y pasa
+  el turno a la otra parte.
+- El máximo de rondas es el de los parámetros de negociación vigentes al
+  proponer el adicional (RF-23, `currentNegotiationRules`); queda guardado en
+  `max_rounds`. Al alcanzarlo solo queda aceptar o rechazar. El adicional no
+  vence.
+- Aceptar deja `ACEPTADO` el monto vigente y el trabajo sigue; rechazar cierra
+  el pedido (RF-27), sea quien sea la parte que rechaza. `respondedBy` guarda
+  quién respondió.
+- Cada ronda queda en `additional_budget_rounds` (solo inserción) y en la línea
+  de tiempo (`ADICIONAL_CONTRAOFERTA`); la otra parte recibe el aviso
+  `PRESUPUESTO_ADICIONAL_CONTRAOFERTA`.
+- La BD garantiza la alternancia (rondas impares del trabajador, pares del
+  cliente), el límite de rondas y que la ronda no retroceda. Contratos:
+  `docs/frontend-api-contracts/12-negotiation.md` (#129).
 
 ## Endpoints
 
@@ -79,8 +104,9 @@ el estado de un adicional que ya no está PENDIENTE.
 | `POST /orders/:orderId/visit/payment-confirmation`          | trabajador asignado                 | 200 `{ visit }`; registra el cobro en PaymentsModule (idempotente)         |
 | `POST /orders/:orderId/start`                               | trabajador asignado                 | 200 `{ status, execution }`                                                |
 | `POST /orders/:orderId/additional-budgets`                  | trabajador asignado                 | 201 `{ status, budget }`; body `{ amount, reason, materials }`             |
-| `POST /orders/:orderId/additional-budgets/:budgetId/accept` | cliente dueño                       | 200 `{ status, budget }`                                                   |
-| `POST /orders/:orderId/additional-budgets/:budgetId/reject` | cliente dueño                       | 200 `{ status, budget }`; body `{ reason? }`; el pedido queda `CERRADO`    |
+| `POST /orders/:orderId/additional-budgets/:budgetId/accept` | parte con el turno (CU-27 A1)       | 200 `{ status, budget }`                                                   |
+| `POST /orders/:orderId/additional-budgets/:budgetId/reject` | parte con el turno (CU-27 A1)       | 200 `{ status, budget }`; body `{ reason? }`; el pedido queda `CERRADO`    |
+| `POST /orders/:orderId/additional-budgets/:budgetId/counteroffer` | parte con el turno (CU-27 A1)       | 200 `{ status, budget }`; body `{ amount, note? }`; suma una ronda         |
 | `POST /orders/:orderId/finish`                              | trabajador asignado                 | 200 `{ status, execution }` con `conformityDeadline`                       |
 | `POST /orders/:orderId/confirm-conformity`                  | cliente dueño                       | 200 `{ status, execution }`                                                |
 | `POST /orders/:orderId/cancel-work`                         | cliente dueño                       | 200 vista del pedido; body `{ reason }` (obligatorio)                      |
@@ -156,14 +182,12 @@ aplicación se arma sin PaymentsModule.
 
 ## Pendientes y decisiones aisladas (no implementar sin confirmación)
 
-- **Contraoferta del adicional (CU-27 A1):** no se implementa: falta definir
-  quién propone, qué cambia y el límite de rondas.
 - **Inasistencia (RF-36):** el cliente la reporta desde la hora de inicio
   acordada + la tolerancia (`NO_SHOW_TOLERANCE_MINUTES`, 30 min por defecto,
   definida por el docente); antes responde 409. `GET /orders/:id/workflow`
   expone `noShowReportableFrom` para que el frontend muestre desde cuándo.
   Uno por pedido e idempotente; no cambia el estado del pedido.
-  - **Historial y medidas (RF-36):** `GET /admin/no-shows?workerId=&state=PENDIENTE|CON_MEDIDA`
+- **Historial y medidas (RF-36):** `GET /admin/no-shows?workerId=&state=PENDIENTE|CON_MEDIDA`
   lista las inasistencias (de la más reciente), con el total de cada
   trabajador (`workerNoShows`). `POST /admin/no-shows/:reportId/measure`
   `{ measure, note }` registra una medida por reporte (409 si ya tiene):

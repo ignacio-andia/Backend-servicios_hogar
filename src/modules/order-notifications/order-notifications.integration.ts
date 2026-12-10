@@ -4,6 +4,7 @@ import {
   NotificationResourceType,
   NotificationType,
   OfferEventType,
+  OfferParty,
   RoleName,
 } from '../../generated/prisma/enums.js';
 import {
@@ -225,27 +226,51 @@ export class OrderNotificationsIntegration implements OnModuleInit {
           toClient(
             NotificationType.PRESUPUESTO_ADICIONAL_PROPUESTO,
             'Presupuesto adicional',
-            'El trabajador propuso un presupuesto adicional. Debes aceptarlo para que el trabajo continúe.',
+            'El trabajador propuso un presupuesto adicional. El trabajo queda detenido hasta que lo aceptes, lo rechaces o, si quedan rondas, hagas una contraoferta.',
           ),
           null,
         );
       case 'ADICIONAL_ACEPTADO':
         return this.send(
           tx,
-          toWorker(
-            NotificationType.PRESUPUESTO_ADICIONAL_ACEPTADO,
-            'Presupuesto adicional aceptado',
-            'El cliente aceptó tu presupuesto adicional. Puedes continuar el trabajo.',
-          ),
+          event.by === OfferParty.CLIENTE
+            ? toWorker(
+                NotificationType.PRESUPUESTO_ADICIONAL_ACEPTADO,
+                'Presupuesto adicional aceptado',
+                'El cliente aceptó tu presupuesto adicional. Puedes continuar el trabajo.',
+              )
+            : toClient(
+                NotificationType.PRESUPUESTO_ADICIONAL_ACEPTADO,
+                'Contraoferta aceptada',
+                'El trabajador aceptó tu contraoferta del presupuesto adicional. El trabajo continúa.',
+              ),
           null,
         );
       case 'ADICIONAL_RECHAZADO':
         return this.send(
           tx,
-          toWorker(
-            NotificationType.PRESUPUESTO_ADICIONAL_RECHAZADO,
-            'Presupuesto adicional rechazado',
-            'El cliente rechazó tu presupuesto adicional: el trabajo se detuvo y el pedido se cerró. Solo queda pendiente el cobro de la visita, si corresponde.',
+          event.by === OfferParty.CLIENTE
+            ? toWorker(
+                NotificationType.PRESUPUESTO_ADICIONAL_RECHAZADO,
+                'Presupuesto adicional rechazado',
+                'El cliente rechazó tu presupuesto adicional: el trabajo se detuvo y el pedido se cerró. Solo queda pendiente el cobro de la visita, si corresponde.',
+              )
+            : toClient(
+                NotificationType.PRESUPUESTO_ADICIONAL_RECHAZADO,
+                'Contraoferta rechazada',
+                'El trabajador rechazó tu contraoferta del presupuesto adicional: el trabajo se detuvo y el pedido se cerró. Solo queda pendiente el cobro de la visita, si corresponde.',
+              ),
+          null,
+        );
+      case 'ADICIONAL_CONTRAOFERTA':
+        return this.send(
+          tx,
+          (event.by === OfferParty.CLIENTE ? toWorker : toClient)(
+            NotificationType.PRESUPUESTO_ADICIONAL_CONTRAOFERTA,
+            'Contraoferta del presupuesto adicional',
+            event.by === OfferParty.CLIENTE
+              ? `El cliente propone Bs ${event.amount} para el presupuesto adicional (ronda ${event.round}). Puedes aceptar, rechazar o, si quedan rondas, contraofertar.`
+              : `El trabajador propone Bs ${event.amount} para el presupuesto adicional (ronda ${event.round}). Puedes aceptar, rechazar o, si quedan rondas, contraofertar.`,
           ),
           null,
         );

@@ -339,6 +339,7 @@ export type NotificationType =
   | 'PRESUPUESTO_ADICIONAL_PROPUESTO'
   | 'PRESUPUESTO_ADICIONAL_ACEPTADO'
   | 'PRESUPUESTO_ADICIONAL_RECHAZADO'
+  | 'PRESUPUESTO_ADICIONAL_CONTRAOFERTA'
   | 'TRABAJO_TERMINADO'
   | 'CONFORMIDAD_CONFIRMADA'
   | 'PEDIDO_CERRADO_POR_PLAZO'
@@ -673,6 +674,8 @@ export interface Offer {
   round: number;
   amount: string;
   turn: OfferParty;
+  validityHours: number; // RF-23
+  maxRounds: number; // RF-23
   requiresVisit: boolean;
   visitCost: string | null;
   materialsIncluded: boolean;

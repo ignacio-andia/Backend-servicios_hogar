@@ -358,8 +358,9 @@ describe('Estabilizacion del backend (e2e)', () => {
       const worker = await newWorker('reject-budget');
       const { orderId, budgetId, url, asWorker } = await pendingBudget(worker);
 
-      // Tiene tambien rol de cliente, pero no es el dueno.
-      await post(worker.user, `${url}/reject`).expect(404);
+      // El trabajador asignado es parte, pero ahora responde el cliente
+      // (CU-27 A1).
+      await post(worker.user, `${url}/reject`).expect(409);
       // El administrador de prueba tambien es cliente, pero no es el dueno.
       await post(admin, `${url}/reject`).expect(404);
       await post(client, `${url}/reject`, { reason: 'x'.repeat(401) }).expect(

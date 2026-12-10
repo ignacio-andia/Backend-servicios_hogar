@@ -172,7 +172,8 @@ export const ORDER_TRANSITIONS: Readonly<
   ],
   [OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE]: [
     OrderStatus.EN_EJECUCION,
-    // RF-27: el cliente rechaza el adicional y el trabajo se cierra.
+    // RF-27 y CU-27 A1: quien tiene el turno rechaza el adicional y el trabajo se
+    // cierra.
     OrderStatus.CERRADO,
     OrderStatus.CANCELADO,
   ],

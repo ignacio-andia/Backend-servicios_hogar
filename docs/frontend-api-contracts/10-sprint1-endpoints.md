@@ -33,7 +33,7 @@ convenciones generales del [README](README.md) y los códigos comunes de
 | 85  | POST   | `/api/orders/:orderId/start`                               | trab. aprobado asignado             | sin cuerpo                  | `{ status, execution }`   | 200   |
 | 86  | POST   | `/api/orders/:orderId/additional-budgets`                  | trab. aprobado asignado             | `CreateAdditionalBudgetDto` | `{ status, budget }`      | 201   |
 | 87  | POST   | `/api/orders/:orderId/finish`                              | trab. aprobado asignado             | sin cuerpo                  | `{ status, execution }`   | 200   |
-| 88  | POST   | `/api/orders/:orderId/additional-budgets/:budgetId/accept` | `CLIENTE` dueño                     | sin cuerpo                  | `{ status, budget }`      | 200   |
+| 88  | POST   | `/api/orders/:orderId/additional-budgets/:budgetId/accept` | cliente o trabajador, en su turno   | sin cuerpo                  | `{ status, budget }`      | 200   |
 | 89  | POST   | `/api/orders/:orderId/confirm-conformity`                  | `CLIENTE` dueño                     | sin cuerpo                  | `{ status, execution }`   | 200   |
 | 90  | POST   | `/api/orders/:orderId/cancel-work`                         | `CLIENTE` dueño                     | `CancelWorkDto`             | `OwnerOrderView` (ver 03) | 200   |
 | 91  | POST   | `/api/orders/:orderId/no-show`                             | `CLIENTE` dueño                     | `ReportNoShowDto`           | `{ created, report }`     | 200   |
@@ -60,13 +60,15 @@ convenciones generales del [README](README.md) y los códigos comunes de
 | 85  | `VISITA_REALIZADA`, o `ANTICIPO_REGISTRADO` si la oferta no requiere visita             | 409 `"La oferta requiere visita: registre primero la visita."`                                                                                                                                                      |
 | 86  | `VISITA_REALIZADA` o `EN_EJECUCION`                                                     | 400 `"El monto adicional debe ser mayor a cero."`; 409 si ya hay uno pendiente o por estado                                                                                                                         |
 | 87  | `EN_EJECUCION`                                                                          | 409. Fija `finishedAt` y `conformityDeadline` (7 × 24 h)                                                                                                                                                            |
-| 88  | `PRESUPUESTO_ADICIONAL_PENDIENTE`                                                       | 404 `"El presupuesto adicional no existe"`; 409 `"El presupuesto adicional ya fue respondido."` o quedó sin efecto por cancelación. Pasa a `EN_EJECUCION`                                                           |
+| 88  | `PRESUPUESTO_ADICIONAL_PENDIENTE`                                                       | 404 `"El presupuesto adicional no existe"`; 409 turno, `"El presupuesto adicional ya fue respondido."` o quedó sin efecto por cancelación. Pasa a `EN_EJECUCION`                                                    |
 | 89  | `TERMINADO`                                                                             | 409. Pasa a `CERRADO`                                                                                                                                                                                               |
 | 90  | `ACORDADO` hasta `PRESUPUESTO_ADICIONAL_PENDIENTE` o `EN_EJECUCION` (no terminado)      | 409 `"El trabajo ya terminó: no se puede cancelar. Use el reclamo (RF-37)."` u otro estado. No decide nada sobre el anticipo                                                                                        |
 | 91  | `ACORDADO` o `ANTICIPO_REGISTRADO`                                                      | 409. Un reporte por pedido: si ya existe responde `created: false` con el existente. No cambia el estado ni penaliza                                                                                                |
 
-El presupuesto adicional se rechaza con #113. **No existe** su contraoferta
-(CU-27 A1, sin definir).
+El presupuesto adicional se rechaza con #113 y se contraoferta con #129: el
+cliente y el trabajador asignado (perfil aprobado) negocian el monto por turnos
+hasta el máximo de rondas (CU-27 A1). Reglas, errores y campos en
+[12](12-negotiation.md).
 
 ### Modelos
 
@@ -74,7 +76,7 @@ El presupuesto adicional se rechaza con #113. **No existe** su contraoferta
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `WorkflowView`         | `orderId`, `status`, `visit: VisitView \| null`, `additionalBudgets: AdditionalBudgetView[]`, `execution: ExecutionView \| null`, `noShowReport: NoShowView \| null` |
 | `VisitView`            | `orderId`, `performedAt`, `visitCost: string \| null`                                                                                                                |
-| `AdditionalBudgetView` | `id`, `orderId`, `amount`, `reason`, `materials`, `status: AdditionalBudgetStatus`, `respondedAt \| null`, `createdAt`                                               |
+| `AdditionalBudgetView` | `id`, `orderId`, `amount`, `reason`, `materials`, `status: AdditionalBudgetStatus`, `respondedAt \| null`, `createdAt` y los de CU-27 A1 ([12](12-negotiation.md))   |
 | `ExecutionView`        | `orderId`, `startedAt`, `finishedAt`, `conformityDeadline`, `conformedAt` (las cuatro fechas admiten null)                                                           |
 | `NoShowView`           | `id`, `orderId`, `description \| null`, `reportedAt`                                                                                                                 |
 
@@ -372,6 +374,7 @@ encontrado"`.
 | `offers`   | `OFERTA_<OfferEventType>`. El trabajador ve solo las suyas     | `offerId`, `round`, `amount`, `workerId`, `clientId`; en la aceptación además `agreedAmount`, `requiresVisit`, `visitCost` |
 | `workflow` | `VISITA_COSTO`                                                 | `visitCost`                                                                                                                |
 | `workflow` | `ADICIONAL_PROPUESTO` / `ADICIONAL_ACEPTADO`                   | `budgetId`, `amount` (la propuesta también `reason`, `materials`)                                                          |
+| `workflow` | `ADICIONAL_CONTRAOFERTA` / `ADICIONAL_RECHAZADO`               | `budgetId`, `amount` (la contraoferta también `round` y `note`)                                                            |
 | `workflow` | `PLAZO_CONFORMIDAD`, `CONFORMIDAD_CONFIRMADA`                  | `deadline` en el plazo                                                                                                     |
 | `workflow` | `INASISTENCIA_REPORTADA`                                       | `description`                                                                                                              |
 | `payments` | `CONSTANCIA_SERVICIO`                                          | `agreedAmount`                                                                                                             |
@@ -383,21 +386,26 @@ No incluye dirección, contactos ni ubicación en vivo.
 
 | #   | Método | Ruta                                                       | Acceso          | Entrada                                         | Respuesta              | Éxito |
 | --- | ------ | ---------------------------------------------------------- | --------------- | ----------------------------------------------- | ---------------------- | ----- |
-| 113 | POST   | `/api/orders/:orderId/additional-budgets/:budgetId/reject` | `CLIENTE` dueño | `RejectAdditionalBudgetDto`                     | `{ status, budget }`   | 200   |
+| 113 | POST   | `/api/orders/:orderId/additional-budgets/:budgetId/reject` | las dos partes  | `RejectAdditionalBudgetDto`                     | `{ status, budget }`   | 200   |
 | 114 | GET    | `/api/workers/search`                                      | `CLIENTE`       | query `categoryId`, `zoneId`, `page?`, `limit?` | `WorkerSearchPage`     | 200   |
 | 115 | GET    | `/api/admin/reports/:type`                                 | `ADMINISTRADOR` | query `from`, `to`, `format?`                   | `Report` o archivo CSV | 200   |
 
 ### #113 Rechazar un presupuesto adicional (RF-27)
 
 - `reason`: opcional, hasta 400 caracteres; `""` equivale a ausente.
-- Requiere el pedido en `PRESUPUESTO_ADICIONAL_PENDIENTE`. El adicional queda
-  `RECHAZADO` y el pedido **`CERRADO`**, con el motivo en su historial
-  (`"Presupuesto adicional rechazado: …"`); se avisa al trabajador.
+- Requiere el pedido en `PRESUPUESTO_ADICIONAL_PENDIENTE` y el turno de quien
+  rechaza: el cliente rechaza la propuesta o la contraoferta del trabajador; el
+  trabajador asignado (perfil aprobado), la contraoferta del cliente (CU-27 A1,
+  ver [12](12-negotiation.md)). El adicional queda `RECHAZADO` y el pedido
+  **`CERRADO`**, con el motivo en su historial: si rechaza el cliente,
+  `"Presupuesto adicional rechazado: …"`; si rechaza el trabajador,
+  `"Contraoferta del presupuesto adicional rechazada por el trabajador: …"`. Se
+  avisa a la otra parte.
 - Después solo queda el cobro de la visita (#84, #101 `VISITA`). El saldo
   responde 409, #99 informa `balance.status: "NO_APLICA"` y no se puede
   calificar (el trabajo no terminó).
 - Errores: 400 motivo; 404 pedido ajeno o `"El presupuesto adicional no
-existe"`; 409 estado o ya respondido.
+existe"`; 409 estado, turno o ya respondido.
 
 ### #114 Buscar trabajadores (RF-16)
 

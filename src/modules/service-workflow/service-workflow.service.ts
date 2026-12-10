@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   AdditionalBudgetStatus,
+  OfferParty,
   OrderStatus,
   Prisma,
 } from '../../generated/prisma/client.js';
@@ -19,9 +20,17 @@ import {
   OrdersService,
 } from '../orders/orders.service.js';
 import type { OwnerOrderView } from '../orders/order-views.js';
+import { currentNegotiationRules } from '../offers/negotiation-settings.service.js';
 import { OffersService } from '../offers/offers.service.js';
 import { WorkerProfileService } from '../worker-profile/worker-profile.service.js';
+import {
+  assertBudgetTurn,
+  assertCanCounterBudget,
+  budgetPartyOf,
+  otherBudgetParty,
+} from './budget-negotiation.js';
 import { CancelWorkDto } from './dto/cancel-work.dto.js';
+import { CounterAdditionalBudgetDto } from './dto/counter-additional-budget.dto.js';
 import { CreateAdditionalBudgetDto } from './dto/create-additional-budget.dto.js';
 import { ReportNoShowDto } from './dto/report-no-show.dto.js';
 import { isNoShowReportAllowedAt } from './no-show-timing.policy.js';
@@ -38,6 +47,7 @@ import {
   NO_SHOW_REPORTABLE_STATUSES,
 } from './workflow.rules.js';
 import {
+  BUDGET_INCLUDE,
   NoShowView,
   toBudgetView,
   toExecutionView,
@@ -64,9 +74,13 @@ const PRISMA_UNIQUE_VIOLATION = 'P2002';
  * estado y responde 409 sin duplicar nada; los indices unicos de la BD son el
  * ultimo respaldo.
  *
- * PENDIENTE DE CONFIRMAR CON EL DOCENTE (aislado, no implementado): efecto del
- * rechazo de un presupuesto adicional (RF-27 / CU-27 A1), tratamiento del
- * anticipo al cancelar (RF-34) y tolerancia/efectos de la inasistencia (RF-36).
+ * El presupuesto adicional se negocia (CU-27 A1, decision del docente):
+ * turnos alternos y el maximo de rondas de RF-23. Sin acuerdo, el trabajo se
+ * detiene y el pedido se cierra (RF-27).
+ *
+ * PENDIENTE DE CONFIRMAR CON EL DOCENTE (aislado, no implementado): tratamiento
+ * del anticipo al cancelar (RF-34) y tolerancia/efectos de la inasistencia
+ * (RF-36).
  */
 @Injectable()
 export class ServiceWorkflowService {
@@ -218,12 +232,7 @@ export class ServiceWorkflowService {
     orderId: string,
     dto: CreateAdditionalBudgetDto,
   ): Promise<{ status: OrderStatus; budget: AdditionalBudgetView }> {
-    const amount = new Prisma.Decimal(dto.amount);
-    if (amount.lte(0)) {
-      throw new BadRequestException(
-        'El monto adicional debe ser mayor a cero.',
-      );
-    }
+    const amount = positiveAmount(dto.amount);
     return this.run(async (tx, events) => {
       const order = await this.lockForWorker(tx, workerId, orderId);
       this.assertStatus(
@@ -231,13 +240,26 @@ export class ServiceWorkflowService {
         ADDITIONAL_BUDGET_ORIGIN_STATUSES,
         'proponer un presupuesto adicional',
       );
+      // CU-27 A1: el adicional guarda el maximo de rondas vigente (RF-23).
+      const { maxRounds } = await currentNegotiationRules(tx);
       const budget = await tx.additionalBudget.create({
         data: {
           orderId,
           amount,
           reason: dto.reason,
           materials: dto.materials,
+          maxRounds,
+          // round 1 y turno del CLIENTE: valores por defecto.
+          rounds: {
+            create: {
+              round: 1,
+              party: OfferParty.TRABAJADOR,
+              amount,
+              createdById: workerId,
+            },
+          },
         },
+        include: BUDGET_INCLUDE,
       });
       await this.orders.transition(tx, {
         orderId,
@@ -260,55 +282,160 @@ export class ServiceWorkflowService {
   }
 
   /**
-   * El cliente acepta el adicional: el nuevo monto queda registrado (monto
-   * acordado + adicionales aceptados) y el trabajo continua (EN_EJECUCION).
-   * El rechazo NO existe todavia: pendiente de decision del docente.
+   * CU-27 A1: quien tiene el turno contraoferta el adicional (solo el monto,
+   * con un comentario opcional) mientras quede una ronda. El turno pasa a la
+   * otra parte y el pedido sigue en PRESUPUESTO_ADICIONAL_PENDIENTE.
+   */
+  async counterAdditionalBudget(
+    userId: string,
+    orderId: string,
+    budgetId: string,
+    dto: CounterAdditionalBudgetDto,
+  ): Promise<{ status: OrderStatus; budget: AdditionalBudgetView }> {
+    const amount = positiveAmount(dto.amount);
+    const party = await this.partyOf(userId, orderId);
+    return this.run(async (tx, events) => {
+      const order = await this.lockForParty(tx, party, userId, orderId);
+      this.assertStatus(
+        order,
+        [OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE],
+        'contraofertar el presupuesto adicional',
+      );
+      const budget = await findBudget(tx, orderId, budgetId);
+      assertCanCounterBudget(budget, party);
+      const round = budget.round + 1;
+      const updated = await tx.additionalBudget.update({
+        where: { id: budgetId },
+        data: {
+          amount,
+          round,
+          turn: otherBudgetParty(party),
+          rounds: {
+            create: {
+              round,
+              party,
+              amount,
+              note: dto.note ?? null,
+              createdById: userId,
+            },
+          },
+        },
+        include: BUDGET_INCLUDE,
+      });
+      events.push({
+        type: 'ADICIONAL_CONTRAOFERTA',
+        orderId,
+        budgetId,
+        by: party,
+        round,
+        amount: amount.toFixed(2),
+      });
+      return {
+        status: OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE,
+        budget: toBudgetView(updated),
+      };
+    }, 'El presupuesto adicional cambió mientras se procesaba la contraoferta. Vuelva a consultarlo.');
+  }
+
+  /**
+   * Quien tiene el turno acepta el monto vigente: el cliente, la propuesta o
+   * la contraoferta del trabajador; el trabajador, la contraoferta del cliente
+   * (CU-27 A1). El monto queda registrado (monto acordado + adicionales
+   * aceptados) y el trabajo continua (EN_EJECUCION).
    */
   async acceptAdditionalBudget(
-    clientId: string,
+    userId: string,
     orderId: string,
     budgetId: string,
   ): Promise<{ status: OrderStatus; budget: AdditionalBudgetView }> {
+    const party = await this.partyOf(userId, orderId);
     return this.run(async (tx, events) => {
-      const order = await this.lockForClient(tx, clientId, orderId);
+      const order = await this.lockForParty(tx, party, userId, orderId);
       this.assertStatus(
         order,
         [OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE],
         'aceptar el presupuesto adicional',
       );
-      const budget = await tx.additionalBudget.findFirst({
-        where: { id: budgetId, orderId },
-      });
-      if (!budget) {
-        throw new NotFoundException('El presupuesto adicional no existe');
-      }
-      if (budget.status !== AdditionalBudgetStatus.PENDIENTE) {
-        throw new ConflictException(
-          budget.status === AdditionalBudgetStatus.SIN_EFECTO_POR_CANCELACION
-            ? 'El presupuesto adicional quedó sin efecto porque el trabajo se canceló.'
-            : 'El presupuesto adicional ya fue respondido.',
-        );
-      }
+      const budget = await findBudget(tx, orderId, budgetId);
+      assertBudgetTurn(budget, party, 'aceptar');
       const accepted = await tx.additionalBudget.update({
         where: { id: budgetId },
         data: {
           status: AdditionalBudgetStatus.ACEPTADO,
+          respondedBy: party,
           respondedAt: await dbClock(tx),
         },
+        include: BUDGET_INCLUDE,
       });
       await this.orders.transition(tx, {
         orderId,
         from: OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE,
         to: OrderStatus.EN_EJECUCION,
-        actor: clientActor(clientId),
-        reason: 'Presupuesto adicional aceptado',
+        actor: partyActor(party, userId),
+        reason:
+          budget.round === 1
+            ? 'Presupuesto adicional aceptado'
+            : `Presupuesto adicional acordado en la ronda ${budget.round}: Bs ${accepted.amount.toFixed(2)}`,
       });
       await this.ensureStarted(tx, orderId);
-      events.push({ type: 'ADICIONAL_ACEPTADO', orderId, budgetId });
+      events.push({ type: 'ADICIONAL_ACEPTADO', orderId, budgetId, by: party });
       return {
         status: OrderStatus.EN_EJECUCION,
         budget: toBudgetView(accepted),
       };
+    });
+  }
+
+  /**
+   * RF-27 (CU-27): quien tiene el turno rechaza el monto vigente: el cliente,
+   * la propuesta o la contraoferta del trabajador; el trabajador, la
+   * contraoferta del cliente (CU-27 A1). Sin acuerdo, el trabajo se detiene y
+   * el pedido se cierra, con el motivo en el historial. Solo queda pendiente
+   * el cobro de la visita (Pagos no admite el saldo).
+   */
+  async rejectAdditionalBudget(
+    userId: string,
+    orderId: string,
+    budgetId: string,
+    reason?: string,
+  ): Promise<{ status: OrderStatus; budget: AdditionalBudgetView }> {
+    const party = await this.partyOf(userId, orderId);
+    return this.run(async (tx, events) => {
+      const order = await this.lockForParty(tx, party, userId, orderId);
+      this.assertStatus(
+        order,
+        [OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE],
+        'rechazar el presupuesto adicional',
+      );
+      const budget = await findBudget(tx, orderId, budgetId);
+      assertBudgetTurn(budget, party, 'rechazar');
+      const rejected = await tx.additionalBudget.update({
+        where: { id: budgetId },
+        data: {
+          status: AdditionalBudgetStatus.RECHAZADO,
+          respondedBy: party,
+          respondedAt: await dbClock(tx),
+        },
+        include: BUDGET_INCLUDE,
+      });
+      const what =
+        party === OfferParty.CLIENTE
+          ? 'Presupuesto adicional rechazado'
+          : 'Contraoferta del presupuesto adicional rechazada por el trabajador';
+      await this.orders.transition(tx, {
+        orderId,
+        from: OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE,
+        to: OrderStatus.CERRADO,
+        actor: partyActor(party, userId),
+        reason: reason ? `${what}: ${reason}` : what,
+      });
+      events.push({
+        type: 'ADICIONAL_RECHAZADO',
+        orderId,
+        budgetId,
+        by: party,
+      });
+      return { status: OrderStatus.CERRADO, budget: toBudgetView(rejected) };
     });
   }
 
@@ -321,57 +448,6 @@ export class ServiceWorkflowService {
    * TERMINADO): registra la fecha y hora y fija el plazo de 7 dias para la
    * conformidad o el reclamo (RN-10).
    */
-  /**
-   * RF-27 (CU-27): el cliente rechaza el presupuesto adicional; el trabajo se
-   * detiene y el pedido se cierra, con el motivo en el historial. Solo queda
-   * pendiente el cobro de la visita (Pagos no admite el saldo). La
-   * contraoferta del adicional (CU-27 A1) no esta definida.
-   */
-  async rejectAdditionalBudget(
-    clientId: string,
-    orderId: string,
-    budgetId: string,
-    reason?: string,
-  ): Promise<{ status: OrderStatus; budget: AdditionalBudgetView }> {
-    return this.run(async (tx, events) => {
-      const order = await this.lockForClient(tx, clientId, orderId);
-      this.assertStatus(
-        order,
-        [OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE],
-        'rechazar el presupuesto adicional',
-      );
-      const budget = await tx.additionalBudget.findFirst({
-        where: { id: budgetId, orderId },
-      });
-      if (!budget) {
-        throw new NotFoundException('El presupuesto adicional no existe');
-      }
-      if (budget.status !== AdditionalBudgetStatus.PENDIENTE) {
-        throw new ConflictException(
-          'El presupuesto adicional ya fue respondido.',
-        );
-      }
-      const rejected = await tx.additionalBudget.update({
-        where: { id: budgetId },
-        data: {
-          status: AdditionalBudgetStatus.RECHAZADO,
-          respondedAt: await dbClock(tx),
-        },
-      });
-      await this.orders.transition(tx, {
-        orderId,
-        from: OrderStatus.PRESUPUESTO_ADICIONAL_PENDIENTE,
-        to: OrderStatus.CERRADO,
-        actor: clientActor(clientId),
-        reason: reason
-          ? `Presupuesto adicional rechazado: ${reason}`
-          : 'Presupuesto adicional rechazado',
-      });
-      events.push({ type: 'ADICIONAL_RECHAZADO', orderId, budgetId });
-      return { status: OrderStatus.CERRADO, budget: toBudgetView(rejected) };
-    });
-  }
-
   async finishWork(
     workerId: string,
     orderId: string,
@@ -570,6 +646,35 @@ export class ServiceWorkflowService {
     return order;
   }
 
+  /**
+   * CU-27 A1: parte del pedido (cliente dueno o trabajador asignado) que
+   * responde un adicional. Se lee antes de bloquear para tomar los bloqueos en
+   * el orden de siempre; lockForParty vuelve a comprobarla. 404 si no participa.
+   */
+  private async partyOf(userId: string, orderId: string): Promise<OfferParty> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { clientId: true, assignedWorkerId: true },
+    });
+    const party = order ? budgetPartyOf(order, userId) : null;
+    if (!party) {
+      throw orderNotFound();
+    }
+    return party;
+  }
+
+  /** Bloqueos de la accion segun la parte: los del cliente o los del trabajador. */
+  private lockForParty(
+    tx: Db,
+    party: OfferParty,
+    userId: string,
+    orderId: string,
+  ): Promise<LockedOrder> {
+    return party === OfferParty.CLIENTE
+      ? this.lockForClient(tx, userId, orderId)
+      : this.lockForWorker(tx, userId, orderId);
+  }
+
   /** Accion del cliente: solo el dueno del pedido; otro usuario recibe 404. */
   private async lockForClient(
     tx: Db,
@@ -619,4 +724,32 @@ export class ServiceWorkflowService {
           data: { startedAt: now },
         });
   }
+}
+
+/** Monto del adicional o de una contraoferta: mayor que cero. */
+function positiveAmount(value: string): Prisma.Decimal {
+  const amount = new Prisma.Decimal(value);
+  if (amount.lte(0)) {
+    throw new BadRequestException('El monto adicional debe ser mayor a cero.');
+  }
+  return amount;
+}
+
+/** El adicional del pedido, con sus rondas; 404 si no existe. */
+async function findBudget(tx: Db, orderId: string, budgetId: string) {
+  const budget = await tx.additionalBudget.findFirst({
+    where: { id: budgetId, orderId },
+    include: BUDGET_INCLUDE,
+  });
+  if (!budget) {
+    throw new NotFoundException('El presupuesto adicional no existe');
+  }
+  return budget;
+}
+
+/** Actor del historial del pedido segun la parte que responde. */
+function partyActor(party: OfferParty, userId: string) {
+  return party === OfferParty.CLIENTE
+    ? clientActor(userId)
+    : workerActor(userId);
 }

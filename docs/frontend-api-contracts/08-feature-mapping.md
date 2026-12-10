@@ -68,7 +68,7 @@ Leyenda: ✅ implementado · 🟡 parcial · 📐 diseñado, sin endpoint · ⛔
 | RF-20 Aceptar, rechazar o contraofertar   | 🟡     | #74 `CounterOfferDto`, #75 rechazar, #76 retirar, #77 aceptar (asigna al trabajador). Sin `SIN_ACUERDO`: sin ofertas vigentes el pedido vuelve a `PUBLICADO`                                                           |
 | RF-21 Historial de la negociación         | ✅     | `history` en #71 y #73 (solo inserción). El administrador consulta la negociación en el seguimiento del pedido (#112)                                                                                                  |
 | RF-22 Condiciones claras antes de aceptar | ✅     | `OfferView`: monto, visita y su costo, materiales, horario y duración                                                                                                                                                  |
-| RF-23 Vigencia y máximo de rondas         | 🟡 ❓  | 24 h (se reinicia en cada contraoferta) y 3 rondas, **fijos en el código** (`offers.rules.ts`). RF-23 pide parámetros configurables por el administrador (marcado «por confirmar»): no existen. Vencimiento automático |
+| RF-23 Vigencia y máximo de rondas         | ✅     | #126–#128: los configura el administrador (por defecto 24 h y 3 rondas), con versiones y bitácora. Cada oferta guarda los vigentes al crearse. Vencimiento automático |
 | RF-24 Cotización por fotos o visita       | ✅     | `requiresVisit` / `visitCost`                                                                                                                                                                                          |
 | Contacto entre las partes                 | ✅     | #78, #79: enlace de WhatsApp (canal externo, T6.6). No hay chat interno                                                                                                                                                |
 
@@ -79,8 +79,8 @@ Reglas y ejemplos: [`src/modules/offers/README.md`](../../src/modules/offers/REA
 | RF                            | Estado | Contrato                                                                                                                |
 | ----------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- |
 | RF-25 Visita y cobro          | ✅     | #83, #84                                                                                                                |
-| RF-26 Presupuesto adicional   | ✅     | #86, #88                                                                                                                |
-| RF-27 Rechazo del adicional   | 🟡     | #113: detiene y cierra el pedido, con motivo y aviso; solo queda la visita. La contraoferta (CU-27 A1) no está definida |
+| RF-26 Presupuesto adicional   | ✅     | #86, #88 y #129 (contraoferta de las dos partes, CU-27 A1)                                                              |
+| RF-27 Rechazo del adicional   | ✅     | #113: detiene y cierra el pedido, con motivo y aviso; solo queda la visita. Rechaza quien tiene el turno                |
 | RF-28 Terminado y conformidad | ✅     | #85, #87, #89 y cierre automático a los 7 días                                                                          |
 
 ## 6. Agenda (RF-29 a RF-31)

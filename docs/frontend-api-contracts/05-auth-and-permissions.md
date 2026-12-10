@@ -88,7 +88,7 @@ Columnas:
 
 | Ruta                       | Quién                                        | Notas                                          |
 | -------------------------- | -------------------------------------------- | ---------------------------------------------- |
-| #113 rechazar un adicional | `CLIENTE` dueño del pedido (404 si es ajeno) | Pedido en `PRESUPUESTO_ADICIONAL_PENDIENTE`    |
+| #113 rechazar un adicional | Cliente dueño o trabajador asignado (turno)  | Pedido en `PRESUPUESTO_ADICIONAL_PENDIENTE`    |
 | #114 buscar trabajadores   | `CLIENTE`                                    | Solo datos públicos y horarios; nunca contacto |
 | #115 reportes              | `ADMINISTRADOR`                              | Datos agregados, sin datos personales          |
 
@@ -104,7 +104,7 @@ acordados continúan.
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | Nuevas oportunidades   | #52–#54 de pedidos que no está negociando; #69 crear una oferta; asignación de un pedido sin oferta vigente suya (interna); `findApprovedWorkers` | Ocultos (404) o **409** |
 | Negociaciones abiertas | #74 contraofertar, #75 rechazar, #76 retirar, #77 aceptar                                                                                         | Normal                  |
-| Trabajos acordados     | #83–#87, #101 (anticipo y saldo) y las acciones del cliente (#88–#92, #101)                                                                       | Normal                  |
+| Trabajos acordados     | #83–#87, #101 (anticipo y saldo), respuestas al adicional (#88, #113, #129) y acciones del cliente (#89–#92)                                      | Normal                  |
 | Consultas              | #70–#73, #78–#82, #93, #99, #100, #103–#112, #116                                                                                                 | Normal                  |
 
 Mensaje del 409: `"Tiene una solicitud de cambio de zona pendiente: no puede
@@ -187,7 +187,8 @@ Detalle en [10](10-sprint1-endpoints.md). Un recurso ajeno responde 404.
 | ------------------------------------------- | ------- | ------------- | -------------------------------------------- | ------------- |
 | #82, #93 (consulta del flujo y del reclamo) | ✘       | ✔             | ✔ (el reclamo, solo estado y decisión)       | ✘             |
 | #83–#87 (acciones del trabajador)           | ✘       | ✘             | ✔ con perfil aprobado                        | ✘             |
-| #88–#92 (acciones del cliente)              | ✘       | ✔             | ✘                                            | ✘             |
+| #88, #113, #129 (responder el adicional)    | ✘       | ✔ en su turno | ✔ aprobado, en su turno (CU-27 A1)           | ✘             |
+| #89–#92 (acciones del cliente)              | ✘       | ✔             | ✘                                            | ✘             |
 | #94 foto del reclamo                        | ✘       | ✔             | ✘                                            | ✔             |
 | #95–#98, #102, #108, #109                   | ✘       | ✘             | ✘                                            | ✔             |
 | #99, #100, #112                             | ✘       | ✔             | ✔                                            | ✔             |

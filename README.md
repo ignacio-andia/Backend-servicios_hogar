@@ -319,6 +319,8 @@ Este comando aplica, en orden, las migraciones versionadas de `prisma/migrations
 | `20261125000000_audit_claims_and_accounts`          | Valores `RECLAMO` y `USUARIO` de `AuditEntityType` (bitácora de decisiones sobre reclamos y cambios de estado de cuentas)                                                                                                            |
 | `20261125000100_notification_budget_rejected`       | Notificación `PRESUPUESTO_ADICIONAL_RECHAZADO` (RF-27)                                                                                                                                                                               |
 | `20261205000000_review_moderation`                  | Moderación de calificaciones: valor `CALIFICACION` de `AuditEntityType`, columnas de marca (`flagged_terms`, `flagged_at`, `flag_reviewed_at`, `flag_reviewed_by_id`), sus `CHECK`, índice parcial y trigger `reviews_guard` actualizado |
+| `20261207000000_negotiation_settings`               | Parámetros de negociación (RF-23): tabla `negotiation_settings` de solo inserción con la versión 1 (24 h y 3 rondas), `CONFIGURACION_NEGOCIACION` en `AuditEntityType` y `validity_hours` y `max_rounds` en `offers`                     |
+| `20261207100000_additional_budget_negotiation`      | Negociación del presupuesto adicional (CU-27 A1): ronda, turno, máximo de rondas y quién respondió; tabla `additional_budget_rounds` de solo inserción, con la ronda 1 de los adicionales existentes                                     |
 
 > Algunas migraciones tienen SQL escrito a mano (conversión a `citext`, `CHECK` y triggers) porque Prisma no los genera. **No las regeneres ni las edites**: Prisma propone `DROP COLUMN`/`ADD COLUMN` para el cambio a `citext`, y eso borraría los nombres existentes.
 
@@ -666,7 +668,7 @@ Las rutas `me` son del cliente dueño del pedido y exigen el rol **CLIENTE**; un
   - `AdvanceConfirmationRegistry`: OrdersModule pide por aquí la confirmación del anticipo; la implementa PaymentsModule.
   - OrdersModule registra la fuente `PEDIDOS` en `WorkerActiveWorkRegistry`: pedidos asignados en estados activos.
 - **Pendiente del docente:** todo está centralizado en `src/modules/orders/orders.rules.ts` y `orders.config.ts`.
-  - Cuándo se llega a `SIN_ACUERDO`, la contraoferta del presupuesto adicional (CU-27 A1) y el tratamiento del anticipo al cancelar (RF-34).
+  - Cuándo se llega a `SIN_ACUERDO` y el tratamiento del anticipo al cancelar (RF-34).
   - Qué estados cuentan como activos.
   - Visibilidad de la dirección exacta.
   - Si se pueden editar categoría o zona.
@@ -689,15 +691,15 @@ Definidas en `ORDER_TRANSITIONS` (`orders.rules.ts`). Todo cambio queda en `orde
 | `ANTICIPO_REGISTRADO`                                         | `EN_EJECUCION`                    | Trabajador, si la oferta no requiere visita                        |
 | `VISITA_REALIZADA`                                            | `EN_EJECUCION`                    | Trabajador                                                         |
 | `VISITA_REALIZADA`, `EN_EJECUCION`                            | `PRESUPUESTO_ADICIONAL_PENDIENTE` | Trabajador propone un adicional                                    |
-| `PRESUPUESTO_ADICIONAL_PENDIENTE`                             | `EN_EJECUCION`                    | El cliente lo acepta                                               |
-| `PRESUPUESTO_ADICIONAL_PENDIENTE`                             | `CERRADO`                         | El cliente rechaza el adicional (RF-27)                            |
+| `PRESUPUESTO_ADICIONAL_PENDIENTE`                             | `EN_EJECUCION`                    | Quien tiene el turno lo acepta (CU-27 A1)                          |
+| `PRESUPUESTO_ADICIONAL_PENDIENTE`                             | `CERRADO`                         | Quien tiene el turno lo rechaza (RF-27, CU-27 A1)                  |
 | `EN_EJECUCION`                                                | `TERMINADO`                       | Trabajador; abre el plazo de 7 días                                |
 | `TERMINADO`                                                   | `CERRADO`                         | Conformidad del cliente o plazo vencido (tarea automática)         |
 | `TERMINADO`                                                   | `EN_RECLAMO`                      | Reclamo del cliente dentro del plazo                               |
 | `EN_RECLAMO`                                                  | `CERRADO`                         | Decisión del administrador                                         |
 | `ACORDADO` a `EN_EJECUCION` (incluido el adicional pendiente) | `CANCELADO`                       | Cliente, «Cancelar trabajo»                                        |
 
-Pendientes del docente: `SIN_ACUERDO` y la contraoferta del presupuesto adicional (CU-27 A1).
+Pendiente del docente: `SIN_ACUERDO`. El cliente y el trabajador pueden contraofertar el presupuesto adicional antes de aceptarlo o rechazarlo (CU-27 A1, #129 en [`12-negotiation.md`](docs/frontend-api-contracts/12-negotiation.md)).
 
 ### Ofertas y negociación (RF-19 a RF-24)
 
@@ -708,17 +710,29 @@ Reglas, estados, bloqueos y ejemplos para Angular: [`src/modules/offers/README.m
 | `POST` | `/api/offers/orders/:orderId`                                                | Trabajador aprobado: oferta con `amount`, `requiresVisit`, `visitCost`, `materialsIncluded`, `proposedStartAt` y `estimatedDurationMinutes`. La primera oferta pasa el pedido a `EN_NEGOCIACION` |
 | `GET`  | `/api/offers/me`, `/api/offers/me/:offerId`                                  | Trabajador: sus ofertas (paginado) y el detalle con historial                                                                                                                                    |
 | `GET`  | `/api/offers/received`, `/api/offers/received/:offerId`                      | Cliente: ofertas de sus pedidos (`orderId?`) y el detalle con historial                                                                                                                          |
-| `POST` | `/api/offers/:offerId/counter`                                               | Contraoferta (solo `amount`) de la parte que tiene el turno; máximo 3 rondas                                                                                                                     |
+| `POST` | `/api/offers/:offerId/counter`                                               | Contraoferta (solo `amount`) de la parte que tiene el turno, hasta el máximo de rondas de la oferta (RF-23)                                                                                                                     |
 | `POST` | `/api/offers/:offerId/reject`                                                | Cliente, en su turno                                                                                                                                                                             |
 | `POST` | `/api/offers/:offerId/withdraw`                                              | Trabajador, en cualquier turno; no puede volver a ofertar                                                                                                                                        |
 | `POST` | `/api/offers/:offerId/accept`                                                | Cliente, en su turno: pedido `ACORDADO` con el trabajador asignado; las demás ofertas `SIN_EFECTO`                                                                                               |
 | `GET`  | `/api/offers/received/:offerId/whatsapp`, `/api/offers/me/:offerId/whatsapp` | Enlace `wa.me` para escribir a la otra parte (canal externo; no cambia la oferta)                                                                                                                |
 
-- **Vigencia:** 24 horas, reiniciadas con cada contraoferta. La tarea de vencimiento corre al arrancar y cada `OFFER_EXPIRATION_INTERVAL_MINUTES`.
+- **Vigencia y rondas (RF-23):** las configura el administrador (por defecto 24 horas y 3 rondas). Cada oferta guarda las vigentes al crearse, así que un cambio no altera una negociación en curso. La vigencia se reinicia con cada contraoferta. La tarea de vencimiento corre al arrancar y cada `OFFER_EXPIRATION_INTERVAL_MINUTES`.
 - **Cierres automáticos:** al cancelarse o vencer el pedido y al suspenderse la cuenta del cliente, la del trabajador o su perfil.
 - **Sin ofertas vigentes** el pedido vuelve a `PUBLICADO` (no existe `SIN_ACUERDO`), sin tocar su plazo de 7 días.
 - **Después de aceptar:** el trabajador asignado consulta el pedido con la dirección en `GET /api/orders/assigned/:orderId`.
 - **Pendiente:** historial de negociación para el administrador (la línea de tiempo del pedido ya se lo muestra).
+
+#### Parámetros de negociación (RF-23)
+
+Contratos: [`docs/frontend-api-contracts/12-negotiation.md`](docs/frontend-api-contracts/12-negotiation.md) (#126–#128).
+
+| Método | Ruta                              | Descripción                                                                                                            |
+| ------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/negotiation-settings`       | Cualquier usuario con sesión: vigencia de las ofertas (`offerValidityHours`) y máximo de rondas (`maxRounds`) vigentes |
+| `GET`  | `/api/admin/negotiation-settings` | Administrador: versión vigente e historial de versiones                                                               |
+| `PUT`  | `/api/admin/negotiation-settings` | Administrador: crea una versión nueva (1 a 168 horas, 1 a 10 rondas) y la registra en la bitácora                      |
+
+La migración `20261207000000_negotiation_settings` crea la versión 1 con 24 horas y 3 rondas. El mismo máximo de rondas limita la contraoferta del presupuesto adicional (CU-27 A1, #129).
 
 ### Trabajo, reclamos, pagos, calificaciones, agenda y seguimiento (Sprint 1)
 
@@ -726,7 +740,7 @@ Entradas, respuestas y errores: [`docs/frontend-api-contracts/10-sprint1-endpoin
 
 | Módulo                                                      | Rutas (prefijo `/api`)                                                                                                                                                                                                                                 |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Flujo del trabajo](src/modules/service-workflow/README.md) | `GET /orders/:orderId/workflow`; `POST /orders/:orderId/` + `visit`, `visit/payment-confirmation`, `start`, `additional-budgets`, `additional-budgets/:budgetId/accept` y `/reject`, `finish`, `confirm-conformity`, `cancel-work`, `no-show`          |
+| [Flujo del trabajo](src/modules/service-workflow/README.md) | `GET /orders/:orderId/workflow`; `POST /orders/:orderId/` + `visit`, `visit/payment-confirmation`, `start`, `additional-budgets`, `additional-budgets/:budgetId/accept`, `/reject` y `/counteroffer`, `finish`, `confirm-conformity`, `cancel-work`, `no-show` |
 | [Reclamos](src/modules/claims/README.md)                    | `POST /orders/:orderId/claims`; `GET /orders/:orderId/claim`; `GET /claims/:claimId/images/:imageId`; `GET /admin/claims`, `GET /admin/claims/:claimId`; `POST /admin/claims/:claimId/review` y `/decision`                                            |
 | [Pagos](src/modules/payments/README.md)                     | `GET /orders/:orderId/payments` y `/receipts`; `POST /orders/:orderId/payments/:concept/declarations`; `GET /admin/payments/differences`                                                                                                               |
 | [Calificaciones](src/modules/reviews/README.md)             | `POST /orders/:orderId/reviews`; `GET /orders/:orderId/reviews/mine`, `/reviews/received`; `GET /workers/search` (cliente); públicas `GET /workers/:workerId/public-profile` y `/reviews`; `GET /admin/reviews`, `PATCH /admin/reviews/:reviewId/hide` y `/keep` |

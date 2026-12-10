@@ -1,17 +1,27 @@
 import { OfferEventType, OfferStatus } from '../../generated/prisma/enums.js';
 import {
+  NEGOTIATION_DEFAULTS,
+  NEGOTIATION_LIMITS,
   OFFER_CLOSED_STATUSES,
   OFFER_CLOSING_EVENT,
-  OFFER_MAX_ROUNDS,
   OFFER_OPEN_STATUS,
   OFFER_ROUND_EVENTS,
-  OFFER_VALIDITY_HOURS,
 } from './offers.rules.js';
 
 describe('offers.rules (T6.1)', () => {
-  it('aplica las decisiones aprobadas: 24 horas y 3 rondas', () => {
-    expect(OFFER_VALIDITY_HOURS).toBe(24);
-    expect(OFFER_MAX_ROUNDS).toBe(3);
+  it('RF-23: por defecto 24 horas y 3 rondas, dentro de los limites', () => {
+    expect(NEGOTIATION_DEFAULTS).toEqual({
+      offerValidityHours: 24,
+      maxRounds: 3,
+    });
+    for (const key of ['offerValidityHours', 'maxRounds'] as const) {
+      expect(NEGOTIATION_DEFAULTS[key]).toBeGreaterThanOrEqual(
+        NEGOTIATION_LIMITS[key].min,
+      );
+      expect(NEGOTIATION_DEFAULTS[key]).toBeLessThanOrEqual(
+        NEGOTIATION_LIMITS[key].max,
+      );
+    }
   });
 
   it('VIGENTE es el unico estado abierto y todos los demas son finales', () => {

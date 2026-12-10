@@ -19,6 +19,8 @@ export const OFFER_SELECT = {
   round: true,
   amount: true,
   turn: true,
+  validityHours: true,
+  maxRounds: true,
   requiresVisit: true,
   visitCost: true,
   materialsIncluded: true,
@@ -65,6 +67,10 @@ export interface OfferView {
   round: number;
   amount: string;
   turn: OfferParty;
+  /** RF-23: horas de vigencia desde la ultima propuesta o contraoferta. */
+  validityHours: number;
+  /** RF-23: rondas permitidas (la propuesta y las contraofertas). */
+  maxRounds: number;
   requiresVisit: boolean;
   /** null si no requiere visita; "0.00" si la visita es gratis. */
   visitCost: string | null;
@@ -144,6 +150,8 @@ export function toOfferView(offer: OfferRow, now: Date): OfferView {
     round: offer.round,
     amount: offer.amount.toFixed(2),
     turn: offer.turn,
+    validityHours: offer.validityHours,
+    maxRounds: offer.maxRounds,
     requiresVisit: offer.requiresVisit,
     visitCost: offer.visitCost === null ? null : offer.visitCost.toFixed(2),
     materialsIncluded: offer.materialsIncluded,
