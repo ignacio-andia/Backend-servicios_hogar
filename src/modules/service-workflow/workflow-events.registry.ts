@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { OrderStatus, Prisma } from '../../generated/prisma/client.js';
+import type {
+  OfferParty,
+  OrderStatus,
+  Prisma,
+} from '../../generated/prisma/client.js';
 
 /**
  * Hechos del ciclo de vida del trabajo que otros modulos pueden necesitar
@@ -15,8 +19,28 @@ export type WorkflowEvent =
       budgetId: string;
       workerId: string;
     }
-  | { type: 'ADICIONAL_ACEPTADO'; orderId: string; budgetId: string }
-  | { type: 'ADICIONAL_RECHAZADO'; orderId: string; budgetId: string }
+  /** `by`: quien respondio (CU-27 A1: el trabajador, tras una contraoferta). */
+  | {
+      type: 'ADICIONAL_ACEPTADO';
+      orderId: string;
+      budgetId: string;
+      by: OfferParty;
+    }
+  | {
+      type: 'ADICIONAL_RECHAZADO';
+      orderId: string;
+      budgetId: string;
+      by: OfferParty;
+    }
+  /** CU-27 A1: contraoferta del adicional; se avisa a la otra parte. */
+  | {
+      type: 'ADICIONAL_CONTRAOFERTA';
+      orderId: string;
+      budgetId: string;
+      by: OfferParty;
+      round: number;
+      amount: string;
+    }
   | {
       type: 'TRABAJO_TERMINADO';
       orderId: string;

@@ -424,11 +424,12 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
         totalAmount: '120.50',
       });
 
-      // Permisos: solo el cliente dueno.
+      // Permisos: el trabajador espera su turno (CU-27 A1) y otro cliente no
+      // ve el pedido.
       await post(
         worker,
         `/orders/${orderId}/additional-budgets/${budgetId}/accept`,
-      ).expect(404);
+      ).expect(409);
       await post(
         client2,
         `/orders/${orderId}/additional-budgets/${budgetId}/accept`,
@@ -465,7 +466,7 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
         body,
       ).expect(201);
       const budgetId = created.body.budget.id as string;
-      // RF-27: solo el rechazo del cliente cierra el pedido.
+      // RF-27 y CU-27 A1: solo el rechazo de una de las partes cierra el pedido.
       expect(budgetId).toBeDefined();
       await expect(
         prisma.$transaction((tx) =>

@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import {
   AdditionalBudgetStatus,
   OfferEventType,
+  OfferParty,
   OrderActorType,
   OrderStatus,
   RoleName,
@@ -239,19 +240,38 @@ export class WorkflowTimelineSource implements TimelineSource {
       });
     }
     for (const budget of budgets) {
+      const [proposal, ...counteroffers] = budget.rounds;
       add({
         id: `budget:${budget.id}:proposed`,
         type: 'ADICIONAL_PROPUESTO',
         at: budget.createdAt,
         actor: worker,
-        summary: `Presupuesto adicional propuesto: Bs ${budget.amount}`,
+        summary: `Presupuesto adicional propuesto: Bs ${proposal?.amount ?? budget.amount}`,
         details: {
           budgetId: budget.id,
-          amount: budget.amount,
+          amount: proposal?.amount ?? budget.amount,
           reason: budget.reason,
           materials: budget.materials,
         },
       });
+      // CU-27 A1: cada contraoferta, de quien la hizo.
+      for (const counter of counteroffers) {
+        add({
+          id: `budget:${budget.id}:round:${counter.round}`,
+          type: 'ADICIONAL_CONTRAOFERTA',
+          at: counter.createdAt,
+          actor: counter.party === OfferParty.CLIENTE ? client : worker,
+          summary: `Contraoferta del presupuesto adicional (ronda ${counter.round}): Bs ${counter.amount}`,
+          details: {
+            budgetId: budget.id,
+            round: counter.round,
+            amount: counter.amount,
+            note: counter.note,
+          },
+        });
+      }
+      const responder =
+        budget.respondedBy === OfferParty.TRABAJADOR ? worker : client;
       if (
         budget.status === AdditionalBudgetStatus.ACEPTADO &&
         budget.respondedAt
@@ -260,7 +280,7 @@ export class WorkflowTimelineSource implements TimelineSource {
           id: `budget:${budget.id}:accepted`,
           type: 'ADICIONAL_ACEPTADO',
           at: budget.respondedAt,
-          actor: client,
+          actor: responder,
           summary: `Presupuesto adicional aceptado: Bs ${budget.amount}`,
           details: { budgetId: budget.id, amount: budget.amount },
         });
@@ -273,7 +293,7 @@ export class WorkflowTimelineSource implements TimelineSource {
           id: `budget:${budget.id}:rejected`,
           type: 'ADICIONAL_RECHAZADO',
           at: budget.respondedAt,
-          actor: client,
+          actor: responder,
           summary: `Presupuesto adicional rechazado: Bs ${budget.amount}`,
           details: { budgetId: budget.id, amount: budget.amount },
         });

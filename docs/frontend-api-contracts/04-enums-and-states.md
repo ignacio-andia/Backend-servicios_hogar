@@ -122,8 +122,8 @@ Transiciones implementadas (`ORDER_TRANSITIONS`):
 | `ANTICIPO_REGISTRADO`                                                                                    | `EN_EJECUCION`                                 | Inicio (oferta sin visita)                                                                                             | ✅ #85     |
 | `VISITA_REALIZADA`                                                                                       | `EN_EJECUCION`                                 | Inicio                                                                                                                 | ✅ #85     |
 | `VISITA_REALIZADA` o `EN_EJECUCION`                                                                      | `PRESUPUESTO_ADICIONAL_PENDIENTE`              | Adicional propuesto                                                                                                    | ✅ #86     |
-| `PRESUPUESTO_ADICIONAL_PENDIENTE`                                                                        | `EN_EJECUCION`                                 | El cliente acepta                                                                                                      | ✅ #88     |
-| `PRESUPUESTO_ADICIONAL_PENDIENTE`                                                                        | `CERRADO`                                      | El cliente rechaza el adicional (RF-27)                                                                                | ✅ #113    |
+| `PRESUPUESTO_ADICIONAL_PENDIENTE`                                                                        | `EN_EJECUCION`                                 | Quien tiene el turno acepta el monto vigente (CU-27 A1)                                                                | ✅ #88     |
+| `PRESUPUESTO_ADICIONAL_PENDIENTE`                                                                        | `CERRADO`                                      | Quien tiene el turno rechaza el adicional (RF-27, CU-27 A1)                                                            | ✅ #113    |
 | `EN_EJECUCION`                                                                                           | `TERMINADO`                                    | Trabajo terminado                                                                                                      | ✅ #87     |
 | `TERMINADO`                                                                                              | `CERRADO`                                      | Conformidad (#89) o plazo vencido (`SISTEMA`, `CIERRE_CONFORMIDAD`)                                                    | ✅ / tarea |
 | `TERMINADO`                                                                                              | `EN_RECLAMO`                                   | Reclamo dentro de 7 días                                                                                               | ✅ #92     |
@@ -149,7 +149,7 @@ Una `VIGENTE` con `expiresAt` cumplido se devuelve `VENCIDA` (estado efectivo) y
 
 ### `OfferParty`
 
-`CLIENTE` o `TRABAJADOR` (`OfferView.turn`): quién debe responder. La propuesta deja el turno al cliente y cada contraoferta lo pasa a la otra parte, hasta `maxRounds` rondas (RF-23).
+`CLIENTE` o `TRABAJADOR` (`OfferView.turn`): quién debe responder. La propuesta deja el turno al cliente y cada contraoferta lo pasa a la otra parte, hasta `maxRounds` rondas (RF-23). El presupuesto adicional usa el mismo enum y la misma regla (`AdditionalBudgetView.turn`, `respondedBy` y `rounds[].party`, CU-27 A1).
 
 ### `OfferEventType` (historial de negociación, RF-21)
 
@@ -208,7 +208,9 @@ Quien provoca el hecho no recibe su propio aviso en los de pedido y ofertas.
 | `OFERTA_VENCIDA`                                                                                | Cliente y trabajador                                          | `OFERTA`       |
 | `PEDIDO_CANCELADO`, `PEDIDO_VENCIDO`                                                            | El cliente, los trabajadores con oferta abierta y el asignado | `PEDIDO`       |
 | `VISITA_REGISTRADA`, `TRABAJO_INICIADO`, `PRESUPUESTO_ADICIONAL_PROPUESTO`, `TRABAJO_TERMINADO` | El cliente                                                    | `PEDIDO`       |
-| `PRESUPUESTO_ADICIONAL_ACEPTADO`, `PRESUPUESTO_ADICIONAL_RECHAZADO`, `CONFORMIDAD_CONFIRMADA`   | El trabajador                                                 | `PEDIDO`       |
+| `PRESUPUESTO_ADICIONAL_ACEPTADO`, `PRESUPUESTO_ADICIONAL_RECHAZADO`                             | El trabajador; el cliente si respondió el trabajador          | `PEDIDO`       |
+| `PRESUPUESTO_ADICIONAL_CONTRAOFERTA` (CU-27 A1)                                                 | La otra parte                                                 | `PEDIDO`       |
+| `CONFORMIDAD_CONFIRMADA`                                                                        | El trabajador                                                 | `PEDIDO`       |
 | `PEDIDO_CERRADO_POR_PLAZO`                                                                      | Cliente y trabajador                                          | `PEDIDO`       |
 | `INASISTENCIA_REPORTADA`                                                                        | El trabajador y los administradores                           | `PEDIDO`       |
 | `RECLAMO_PRESENTADO`                                                                            | El trabajador (`PEDIDO`) y los administradores (`RECLAMO`)    | ambos          |
@@ -237,7 +239,7 @@ Quien provoca el hecho no recibe su propio aviso en los de pedido y ofertas.
 
 | Enum                     | Valores                                                            | Notas                                                                                                                                          |
 | ------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AdditionalBudgetStatus` | `PENDIENTE`, `ACEPTADO`, `RECHAZADO`, `SIN_EFECTO_POR_CANCELACION` | `RECHAZADO`: el cliente rechazó el adicional (#113). `SIN_EFECTO_POR_CANCELACION`: se canceló el trabajo con el adicional pendiente; ya no puede aceptarse |
+| `AdditionalBudgetStatus` | `PENDIENTE`, `ACEPTADO`, `RECHAZADO`, `SIN_EFECTO_POR_CANCELACION` | `PENDIENTE`: en negociación (CU-27 A1). `RECHAZADO`: lo rechazó el cliente, o el trabajador tras una contraoferta del cliente (#113). `SIN_EFECTO_POR_CANCELACION`: se canceló el trabajo con el adicional pendiente; ya no puede aceptarse |
 | `ClaimStatus`            | `ABIERTO`, `EN_REVISION`, `RESUELTO`                               |                                                                                                                                                |
 | `PaymentConcept`         | `VISITA`, `ANTICIPO`, `SALDO`                                      |                                                                                                                                                |
 | `PaymentMethod`          | `EFECTIVO`, `QR`                                                   | La visita solo en efectivo                                                                                                                     |

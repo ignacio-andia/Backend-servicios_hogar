@@ -16,6 +16,7 @@ import type { OwnerOrderView } from '../orders/order-views.js';
 import type { PublicUser } from '../users/users.service.js';
 import { ApprovedWorkerGuard } from '../worker-profile/approved-worker.guard.js';
 import { CancelWorkDto } from './dto/cancel-work.dto.js';
+import { CounterAdditionalBudgetDto } from './dto/counter-additional-budget.dto.js';
 import { CreateAdditionalBudgetDto } from './dto/create-additional-budget.dto.js';
 import { RejectAdditionalBudgetDto } from './dto/reject-additional-budget.dto.js';
 import { ReportNoShowDto } from './dto/report-no-show.dto.js';
@@ -103,9 +104,11 @@ export class ServiceWorkflowController {
     return this.workflow.finishWork(user.id, orderId);
   }
 
-  // --- Cliente dueno -------------------------------------------------------
+  // --- Presupuesto adicional: la parte que tiene el turno (CU-27 A1) -------
+  // El cliente responde la propuesta o la contraoferta del trabajador; el
+  // trabajador asignado, la contraoferta del cliente. Fuera de turno: 409.
 
-  @Auth(RoleName.CLIENTE)
+  @Auth(RoleName.CLIENTE, RoleName.TRABAJADOR)
   @Post('additional-budgets/:budgetId/accept')
   @HttpCode(HttpStatus.OK)
   acceptAdditionalBudget(
@@ -116,8 +119,8 @@ export class ServiceWorkflowController {
     return this.workflow.acceptAdditionalBudget(user.id, orderId, budgetId);
   }
 
-  // RF-27: rechazar detiene el trabajo y cierra el pedido.
-  @Auth(RoleName.CLIENTE)
+  // RF-27: rechazar (no hay acuerdo) detiene el trabajo y cierra el pedido.
+  @Auth(RoleName.CLIENTE, RoleName.TRABAJADOR)
   @Post('additional-budgets/:budgetId/reject')
   @HttpCode(HttpStatus.OK)
   rejectAdditionalBudget(
@@ -133,6 +136,26 @@ export class ServiceWorkflowController {
       dto.reason,
     );
   }
+
+  /** CU-27 A1: contraoferta (monto y nota opcional) mientras quede una ronda. */
+  @Auth(RoleName.CLIENTE, RoleName.TRABAJADOR)
+  @Post('additional-budgets/:budgetId/counteroffer')
+  @HttpCode(HttpStatus.OK)
+  counterAdditionalBudget(
+    @CurrentUser() user: PublicUser,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('budgetId', ParseUUIDPipe) budgetId: string,
+    @Body() dto: CounterAdditionalBudgetDto,
+  ) {
+    return this.workflow.counterAdditionalBudget(
+      user.id,
+      orderId,
+      budgetId,
+      dto,
+    );
+  }
+
+  // --- Cliente dueno -------------------------------------------------------
 
   @Auth(RoleName.CLIENTE)
   @Post('confirm-conformity')
