@@ -5,9 +5,9 @@ import {
   assignmentNotification,
   defaultDueAt,
   dueAtError,
+  overdueNotification,
   isOverdue,
   situationWhere,
-  overdueNotification,
 } from './claims.rules.js';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
