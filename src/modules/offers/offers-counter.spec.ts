@@ -19,6 +19,8 @@ const locked = (overrides: Partial<LockedOffer> = {}): LockedOffer => ({
   round: 1,
   turn: 'CLIENTE',
   expiresAt: new Date(NOW.getTime() + HOUR),
+  validityHours: 24,
+  maxRounds: 3,
   ...overrides,
 });
 
@@ -34,9 +36,27 @@ describe('assertCanCounter (T6.3)', () => {
     ).not.toThrow();
   });
 
+  it('RF-23: usa el maximo de rondas que guardo la oferta', () => {
+    expect(() =>
+      assertCanCounter(locked({ round: 3, maxRounds: 5 }), 'CLIENTE', NOW),
+    ).not.toThrow();
+  });
+
   it.each([
     ['turno incorrecto', locked(), 'TRABAJADOR', 'cliente'],
     ['ronda 3 alcanzada', locked({ round: 3 }), 'CLIENTE', 'máximo de 3'],
+    [
+      'RF-23: ronda 5 de 5',
+      locked({ round: 5, maxRounds: 5 }),
+      'CLIENTE',
+      'máximo de 5',
+    ],
+    [
+      'RF-23: con 1 ronda no hay contraofertas',
+      locked({ maxRounds: 1 }),
+      'CLIENTE',
+      'máximo de 1',
+    ],
     ['oferta vencida', locked({ expiresAt: NOW }), 'CLIENTE', 'venció'],
     [
       'oferta cerrada',

@@ -75,6 +75,8 @@ describe('OffersService.accept (T6.4.2)', () => {
       round: 3,
       turn: 'CLIENTE',
       expiresAt: new Date(NOW.getTime() + HOUR),
+      validityHours: 24,
+      maxRounds: 3,
     };
     tx = {
       $queryRaw: vi.fn((strings: TemplateStringsArray) => {

@@ -19,6 +19,8 @@ const locked = (overrides: Partial<LockedOffer> = {}): LockedOffer => ({
   round: 1,
   turn: 'CLIENTE',
   expiresAt: new Date(NOW.getTime() + HOUR),
+  validityHours: 24,
+  maxRounds: 3,
   ...overrides,
 });
 

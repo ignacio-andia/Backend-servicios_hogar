@@ -142,24 +142,24 @@ Todo cambio de estado queda en `order_status_history`. Se consulta en la línea 
 | `ACEPTADA`   | Aceptar (#77)                                                                                                          | Sí    |
 | `RECHAZADA`  | Rechazar (#75)                                                                                                         | Sí    |
 | `RETIRADA`   | Retirar (#76)                                                                                                          | Sí    |
-| `VENCIDA`    | 24 h sin respuesta (tarea cada 5 min y al arrancar) o vencimiento del pedido                                           | Sí    |
+| `VENCIDA`    | `validityHours` sin respuesta (RF-23; tarea cada 5 min y al arrancar) o vencimiento del pedido                         | Sí    |
 | `SIN_EFECTO` | Se aceptó otra oferta, se canceló el pedido o se suspendió la cuenta del cliente, la cuenta del trabajador o su perfil | Sí    |
 
 Una `VIGENTE` con `expiresAt` cumplido se devuelve `VENCIDA` (estado efectivo) y no admite operaciones. Una oferta cerrada no se reabre. Tras `RECHAZADA`, `RETIRADA`, `ACEPTADA` o `SIN_EFECTO` el trabajador no puede volver a ofertar en ese pedido; tras `VENCIDA`, sí.
 
 ### `OfferParty`
 
-`CLIENTE` o `TRABAJADOR` (`OfferView.turn`): quién debe responder. La propuesta deja el turno al cliente y cada contraoferta lo pasa a la otra parte. Máximo 3 rondas.
+`CLIENTE` o `TRABAJADOR` (`OfferView.turn`): quién debe responder. La propuesta deja el turno al cliente y cada contraoferta lo pasa a la otra parte, hasta `maxRounds` rondas (RF-23).
 
 ### `OfferEventType` (historial de negociación, RF-21)
 
-`PROPUESTA` (ronda 1, con monto), `CONTRAOFERTA` (rondas 2 y 3, con monto), `ACEPTADA`, `RECHAZADA`, `RETIRADA`, `VENCIDA`, `SIN_EFECTO` (cierres, sin monto). Solo inserción: no se modifica ni se borra.
+`PROPUESTA` (ronda 1, con monto), `CONTRAOFERTA` (rondas 2 en adelante, con monto), `ACEPTADA`, `RECHAZADA`, `RETIRADA`, `VENCIDA`, `SIN_EFECTO` (cierres, sin monto). Solo inserción: no se modifica ni se borra.
 
 Motivos de los cierres del sistema (`OfferEventView.systemProcess` / `reason`):
 
 | `systemProcess`      | `reason`                                                                                                 | Cuándo                           |
 | -------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `VENCIMIENTO_OFERTA` | `null`                                                                                                   | Pasaron 24 h sin respuesta       |
+| `VENCIMIENTO_OFERTA` | `null`                                                                                                   | Pasó la vigencia sin respuesta   |
 | `ACEPTACION_OFERTA`  | `"El cliente aceptó otra oferta para este pedido."`                                                      | Se aceptó otra oferta del pedido |
 | `CIERRE_OFERTAS`     | `PEDIDO_CANCELADO`, `PEDIDO_VENCIDO`, `CLIENTE_SUSPENDIDO`, `TRABAJADOR_SUSPENDIDO`, `PERFIL_SUSPENDIDO` | Cambios externos (T6.5.2)        |
 
@@ -172,7 +172,7 @@ Motivos de los cierres del sistema (`OfferEventView.systemProcess` / `reason`):
 | Enum              | Valores                                                                                                                                                  | Uso real hoy                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AuditAction`     | `CREACION`, `EDICION`, `DESACTIVACION`, `CAMBIO_ESTADO`, `APROBACION`, `RECHAZO`, `CONSULTA_DOCUMENTOS`, `VISUALIZACION_DOCUMENTO`, `DESCARGA_DOCUMENTO` | Catálogos (las tres primeras); solicitudes de zona (`APROBACION`, `RECHAZO`); decisiones sobre perfiles (`CAMBIO_ESTADO`, #55); cancelaciones automáticas de solicitudes de zona (`CAMBIO_ESTADO`); reasignación de zona de un perfil (`EDICION` sobre `PERFIL_TRABAJADOR`, #66); acceso administrativo a documentos (las tres últimas, #58–#60; migración `20261122000000_audit_document_access`) |
-| `AuditEntityType` | `CATEGORIA_SERVICIO`, `ZONA`, `PERFIL_TRABAJADOR`, `SOLICITUD_CAMBIO_ZONA`, `RECLAMO`, `USUARIO`                                                         | Filtro de `GET /audit-logs`. `RECLAMO` y `USUARIO`: migración `20261125000000_audit_claims_and_accounts`                                                                                                                                                                                                                                                                                           |
+| `AuditEntityType` | `CATEGORIA_SERVICIO`, `ZONA`, `PERFIL_TRABAJADOR`, `SOLICITUD_CAMBIO_ZONA`, `RECLAMO`, `USUARIO`, `CALIFICACION`, `CONFIGURACION_RECOMENDACION`, `CONFIGURACION_NEGOCIACION`                                                         | Filtro de `GET /audit-logs`. `RECLAMO` y `USUARIO`: migración `20261125000000_audit_claims_and_accounts`                                                                                                                                                                                                                                                                                           |
 
 ### `NotificationType` y `NotificationResourceType`
 

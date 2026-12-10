@@ -319,6 +319,7 @@ Este comando aplica, en orden, las migraciones versionadas de `prisma/migrations
 | `20261125000000_audit_claims_and_accounts`          | Valores `RECLAMO` y `USUARIO` de `AuditEntityType` (bitácora de decisiones sobre reclamos y cambios de estado de cuentas)                                                                                                            |
 | `20261125000100_notification_budget_rejected`       | Notificación `PRESUPUESTO_ADICIONAL_RECHAZADO` (RF-27)                                                                                                                                                                               |
 | `20261205000000_review_moderation`                  | Moderación de calificaciones: valor `CALIFICACION` de `AuditEntityType`, columnas de marca (`flagged_terms`, `flagged_at`, `flag_reviewed_at`, `flag_reviewed_by_id`), sus `CHECK`, índice parcial y trigger `reviews_guard` actualizado |
+| `20261207000000_negotiation_settings`               | Parámetros de negociación (RF-23): tabla `negotiation_settings` de solo inserción con la versión 1 (24 h y 3 rondas), `CONFIGURACION_NEGOCIACION` en `AuditEntityType` y `validity_hours` y `max_rounds` en `offers`                     |
 
 > Algunas migraciones tienen SQL escrito a mano (conversión a `citext`, `CHECK` y triggers) porque Prisma no los genera. **No las regeneres ni las edites**: Prisma propone `DROP COLUMN`/`ADD COLUMN` para el cambio a `citext`, y eso borraría los nombres existentes.
 
@@ -708,17 +709,29 @@ Reglas, estados, bloqueos y ejemplos para Angular: [`src/modules/offers/README.m
 | `POST` | `/api/offers/orders/:orderId`                                                | Trabajador aprobado: oferta con `amount`, `requiresVisit`, `visitCost`, `materialsIncluded`, `proposedStartAt` y `estimatedDurationMinutes`. La primera oferta pasa el pedido a `EN_NEGOCIACION` |
 | `GET`  | `/api/offers/me`, `/api/offers/me/:offerId`                                  | Trabajador: sus ofertas (paginado) y el detalle con historial                                                                                                                                    |
 | `GET`  | `/api/offers/received`, `/api/offers/received/:offerId`                      | Cliente: ofertas de sus pedidos (`orderId?`) y el detalle con historial                                                                                                                          |
-| `POST` | `/api/offers/:offerId/counter`                                               | Contraoferta (solo `amount`) de la parte que tiene el turno; máximo 3 rondas                                                                                                                     |
+| `POST` | `/api/offers/:offerId/counter`                                               | Contraoferta (solo `amount`) de la parte que tiene el turno, hasta el máximo de rondas de la oferta (RF-23)                                                                                                                     |
 | `POST` | `/api/offers/:offerId/reject`                                                | Cliente, en su turno                                                                                                                                                                             |
 | `POST` | `/api/offers/:offerId/withdraw`                                              | Trabajador, en cualquier turno; no puede volver a ofertar                                                                                                                                        |
 | `POST` | `/api/offers/:offerId/accept`                                                | Cliente, en su turno: pedido `ACORDADO` con el trabajador asignado; las demás ofertas `SIN_EFECTO`                                                                                               |
 | `GET`  | `/api/offers/received/:offerId/whatsapp`, `/api/offers/me/:offerId/whatsapp` | Enlace `wa.me` para escribir a la otra parte (canal externo; no cambia la oferta)                                                                                                                |
 
-- **Vigencia:** 24 horas, reiniciadas con cada contraoferta. La tarea de vencimiento corre al arrancar y cada `OFFER_EXPIRATION_INTERVAL_MINUTES`.
+- **Vigencia y rondas (RF-23):** las configura el administrador (por defecto 24 horas y 3 rondas). Cada oferta guarda las vigentes al crearse, así que un cambio no altera una negociación en curso. La vigencia se reinicia con cada contraoferta. La tarea de vencimiento corre al arrancar y cada `OFFER_EXPIRATION_INTERVAL_MINUTES`.
 - **Cierres automáticos:** al cancelarse o vencer el pedido y al suspenderse la cuenta del cliente, la del trabajador o su perfil.
 - **Sin ofertas vigentes** el pedido vuelve a `PUBLICADO` (no existe `SIN_ACUERDO`), sin tocar su plazo de 7 días.
 - **Después de aceptar:** el trabajador asignado consulta el pedido con la dirección en `GET /api/orders/assigned/:orderId`.
 - **Pendiente:** historial de negociación para el administrador (la línea de tiempo del pedido ya se lo muestra).
+
+#### Parámetros de negociación (RF-23)
+
+Contratos: [`docs/frontend-api-contracts/12-negotiation.md`](docs/frontend-api-contracts/12-negotiation.md) (#126–#128).
+
+| Método | Ruta                              | Descripción                                                                                                            |
+| ------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/negotiation-settings`       | Cualquier usuario con sesión: vigencia de las ofertas (`offerValidityHours`) y máximo de rondas (`maxRounds`) vigentes |
+| `GET`  | `/api/admin/negotiation-settings` | Administrador: versión vigente e historial de versiones                                                               |
+| `PUT`  | `/api/admin/negotiation-settings` | Administrador: crea una versión nueva (1 a 168 horas, 1 a 10 rondas) y la registra en la bitácora                      |
+
+La migración `20261207000000_negotiation_settings` crea la versión 1 con 24 horas y 3 rondas.
 
 ### Trabajo, reclamos, pagos, calificaciones, agenda y seguimiento (Sprint 1)
 

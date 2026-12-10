@@ -67,7 +67,7 @@ Solo se documentan los hallazgos y su impacto: no se modificó el backend. Prior
 | Indicación de perfil revisado (RF-12)                                                              | ❓                                                                                                                                                                               | Texto del docente   |
 | Perfil público (RF-11)                                                                             | ✅ #106, #107                                                                                                                                                                    | —                   |
 | Búsqueda de trabajadores (RF-16)                                                                   | ✅ #114                                                                                                                                                                          | —                   |
-| Ofertas y negociación (RF-19 a RF-24)                                                              | ✅ #69–#79 (T6). El administrador ve el historial en #112. Pendiente: parámetros configurables (RF-23)                                                                           | —                   |
+| Ofertas y negociación (RF-19 a RF-24)                                                              | ✅ #69–#79 (T6) y #126–#128 (parámetros, RF-23). El administrador ve el historial en #112                                                                           | —                   |
 | Vista del pedido acordado y dirección exacta para el trabajador aceptado (adenda §2.2)             | ✅ #80 y #81 (G2). El acceso termina con el pedido `CERRADO` o `CANCELADO`                                                                                                       | —                   |
 | Visitas, presupuesto adicional y ejecución (RF-25 a RF-28)                                         | ✅ #82–#89 y #113 (rechazo, RF-27); ❓ contraoferta del adicional (CU-27 A1)                                                                                                     | Docente             |
 | Agenda de trabajos y cruces (RF-30, RF-31)                                                         | ✅ #110, #111                                                                                                                                                                    | —                   |
@@ -84,7 +84,6 @@ Solo se documentan los hallazgos y su impacto: no se modificó el backend. Prior
 
 - Cuándo se llega a `SIN_ACUERDO`.
 - Contraoferta del presupuesto adicional (CU-27 A1): quién propone, qué cambia y cuántas rondas.
-- Si la vigencia y las rondas deben ser configurables (RF-23, «por confirmar»).
 - Si el 25 % del anticipo incluye los presupuestos adicionales.
 - Mínimo y máximo de fotos de un reclamo.
 - Si «7 días calendario» equivale a 168 horas.

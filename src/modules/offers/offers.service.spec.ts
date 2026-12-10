@@ -24,6 +24,8 @@ const offerRow = (overrides: Record<string, unknown> = {}) => ({
   round: 1,
   amount: new Prisma.Decimal('150'),
   turn: 'CLIENTE',
+  validityHours: 24,
+  maxRounds: 3,
   requiresVisit: true,
   visitCost: new Prisma.Decimal('0'),
   materialsIncluded: false,
@@ -37,11 +39,22 @@ const offerRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** Version vigente de los parametros de negociacion (RF-23). */
+const settings = (offerValidityHours: number, maxRounds: number) => ({
+  id: 'parametros-2',
+  version: 2,
+  offerValidityHours,
+  maxRounds,
+  createdAt: NOW,
+  createdBy: null,
+});
+
 describe('OffersService (T6.2)', () => {
   let tx: {
     $queryRaw: Fn;
     offer: { findMany: Fn; create: Fn; update: Fn };
     offerEvent: { create: Fn };
+    negotiationSettings: { findFirst: Fn };
     workerSchedule: { findMany: Fn };
   };
   let prisma: {
@@ -72,6 +85,9 @@ describe('OffersService (T6.2)', () => {
         update: vi.fn().mockResolvedValue({}),
       },
       offerEvent: { create: vi.fn().mockResolvedValue({}) },
+      negotiationSettings: {
+        findFirst: vi.fn().mockResolvedValue(settings(24, 3)),
+      },
       workerSchedule: { findMany: vi.fn().mockResolvedValue([]) },
     };
     prisma = {
@@ -123,7 +139,9 @@ describe('OffersService (T6.2)', () => {
           workerId: 'trabajador-1',
           amount: '150.00',
           visitCost: '0',
-          // 24 horas con el reloj de la BD.
+          // RF-23: parametros vigentes (24 h y 3 rondas) con el reloj de la BD.
+          validityHours: 24,
+          maxRounds: 3,
           expiresAt: new Date(NOW.getTime() + 24 * HOUR),
         }),
         select: { id: true },
@@ -147,6 +165,20 @@ describe('OffersService (T6.2)', () => {
       expect(detail).toMatchObject({ status: 'VIGENTE', round: 1 });
     });
 
+    it('RF-23: guarda la vigencia y las rondas vigentes al crearla', async () => {
+      tx.negotiationSettings.findFirst.mockResolvedValue(settings(48, 5));
+
+      await service.create('trabajador-1', 'pedido-1', dto());
+
+      expect(tx.negotiationSettings.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ orderBy: { version: 'desc' } }),
+      );
+      expect(tx.offer.create.mock.calls[0][0].data).toMatchObject({
+        validityHours: 48,
+        maxRounds: 5,
+        expiresAt: new Date(NOW.getTime() + 48 * HOUR),
+      });
+    });
     it('no depende del horario de atencion: oferta a cualquier hora (aclaracion del docente)', async () => {
       // Domingo 03:00 en La Paz (07:00 UTC) y sin horarios cargados.
       const detail = await service.create(

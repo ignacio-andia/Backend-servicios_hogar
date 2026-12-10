@@ -70,9 +70,9 @@ import {
   OFFER_EXPIRATION_PROCESS,
   OFFER_REOFFER_BLOCKING_STATUSES,
   OFFER_SUPERSEDED_REASON,
-  OFFER_VALIDITY_HOURS,
   OfferClosureReason,
 } from './offers.rules.js';
+import { currentNegotiationRules } from './negotiation-settings.service.js';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -254,7 +254,7 @@ export class OffersService {
             round,
             amount: dto.amount,
             turn: otherParty(party),
-            expiresAt: addHours(now, OFFER_VALIDITY_HOURS),
+            expiresAt: addHours(now, offer.validityHours),
           },
         });
         await tx.offerEvent.create({
@@ -1100,6 +1100,9 @@ export class OffersService {
         // horario con el cliente (aclaracion del docente).
         await this.closePreviousOffers(tx, workerUserId, orderId, now);
 
+        // RF-23: la oferta guarda los parametros vigentes; un cambio posterior
+        // del administrador no altera esta negociacion.
+        const rules = await currentNegotiationRules(tx);
         const offer = await tx.offer.create({
           data: {
             orderId,
@@ -1110,7 +1113,9 @@ export class OffersService {
             materialsIncluded: dto.materialsIncluded,
             proposedStartAt,
             estimatedDurationMinutes: dto.estimatedDurationMinutes,
-            expiresAt: addHours(now, OFFER_VALIDITY_HOURS),
+            validityHours: rules.offerValidityHours,
+            maxRounds: rules.maxRounds,
+            expiresAt: addHours(now, rules.offerValidityHours),
             // status VIGENTE, round 1 y turn CLIENTE: valores por defecto.
           },
           select: { id: true },

@@ -4,7 +4,6 @@ import {
   OfferStatus,
   type Prisma,
 } from '../../generated/prisma/client.js';
-import { OFFER_MAX_ROUNDS } from './offers.rules.js';
 
 // Reglas de la negociacion sobre una oferta ya bloqueada (T6.3).
 
@@ -13,6 +12,9 @@ export interface LockedOffer {
   round: number;
   turn: OfferParty;
   expiresAt: Date;
+  /** RF-23: parametros guardados al crear la oferta. */
+  validityHours: number;
+  maxRounds: number;
 }
 
 /**
@@ -24,7 +26,8 @@ export async function lockOffer(
   offerId: string,
 ): Promise<LockedOffer | null> {
   const [offer] = await tx.$queryRaw<LockedOffer[]>`
-    SELECT "status", "round", "turn", "expires_at" AS "expiresAt"
+    SELECT "status", "round", "turn", "expires_at" AS "expiresAt",
+           "validity_hours" AS "validityHours", "max_rounds" AS "maxRounds"
     FROM "offers"
     WHERE "id" = ${offerId}::uuid
     FOR UPDATE`;
@@ -53,7 +56,8 @@ export function otherParty(party: OfferParty): OfferParty {
 
 /**
  * Una contraoferta exige oferta VIGENTE y sin vencer (reloj de la BD), que
- * sea el turno de quien responde y que quede una ronda (maximo 3). 409 si no.
+ * sea el turno de quien responde y que quede una ronda (el maximo que guardo
+ * la oferta al crearse, RF-23). 409 si no.
  */
 export function assertCanCounter(
   offer: LockedOffer,
@@ -75,9 +79,9 @@ export function assertCanCounter(
         : 'Ahora le toca responder al trabajador.',
     );
   }
-  if (offer.round >= OFFER_MAX_ROUNDS) {
+  if (offer.round >= offer.maxRounds) {
     throw new ConflictException(
-      `Se alcanzó el máximo de ${OFFER_MAX_ROUNDS} rondas: la oferta ya no admite contraofertas.`,
+      `Se alcanzó el máximo de ${offer.maxRounds} rondas: la oferta ya no admite contraofertas.`,
     );
   }
 }
