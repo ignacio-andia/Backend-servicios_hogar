@@ -10,6 +10,10 @@ Reclamos del cliente y decisión del administrador (RF-37, RF-38). Depende de
 |---|---|---|
 | `POST /orders/:orderId/claims` | cliente dueño | `multipart/form-data`: `description` (obligatoria, ≤ 2000) e `images` (opcionales). 201 `ClaimView`. TERMINADO → EN_RECLAMO |
 | `GET /orders/:orderId/claim` | cliente dueño / trabajador asignado | cliente: `ClaimView`; trabajador: solo `{ id, orderId, status, decision, justification, decidedAt }` y solo con el reclamo RESUELTO |
+| `POST /admin/claims/:claimId/info-requests` | administrador | RF-38 (CU-38 paso 3): `{ target: CLIENTE\|TRABAJADOR, question }` pide más información a una parte; le llega `RECLAMO_INFO_SOLICITADA`. 409 si el reclamo está resuelto |
+| `GET /admin/claims/:claimId/info-requests` | administrador | preguntas y respuestas del reclamo, de la más antigua |
+| `GET /orders/:orderId/claim/info-requests` | cliente dueño / trabajador asignado | solo las preguntas dirigidas a su rol |
+| `POST /orders/:orderId/claim/info-requests/:requestId/answer` | la parte preguntada | `{ answer }`, una vez (409 si ya respondió o el reclamo está resuelto); avisa al administrador con `RECLAMO_INFO_RESPONDIDA` |
 | `GET /claims/:claimId/images/:imageId?variant=full\|thumb` | cliente que reclamó o administrador | foto privada (`Cache-Control: private, no-store`) |
 | `GET /admin/claims?status=&priority=&situation=&assigneeId=&page=&limit=` | administrador | resumen paginado ordenado por prioridad, fecha límite y antigüedad. `situation`: PENDIENTE, VENCIDO o EN_PLAZO; `assigneeId`: UUID o `none` |
 | `GET /admin/claims/:claimId` | administrador | reclamo y fotos; el historial del pedido está en `GET /orders/admin/:id` y las constancias las expone PaymentsModule |
