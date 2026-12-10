@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ClaimPriority, ClaimStatus } from '../../generated/prisma/client.js';
 import {
+  historyChanges,
   assigneeToNotify,
   assignmentNotification,
   defaultDueAt,
   dueAtError,
   isOverdue,
   situationWhere,
-  historyChanges,
 } from './claims.rules.js';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
