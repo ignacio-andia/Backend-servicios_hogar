@@ -34,6 +34,7 @@ import { CounterAdditionalBudgetDto } from './dto/counter-additional-budget.dto.
 import { CreateAdditionalBudgetDto } from './dto/create-additional-budget.dto.js';
 import { ReportNoShowDto } from './dto/report-no-show.dto.js';
 import { isNoShowReportAllowedAt } from './no-show-timing.policy.js';
+import { NoShowConfig } from './no-show.config.js';
 import { VisitPaymentRegistry } from './visit-payment.port.js';
 import {
   WorkflowEvent,
@@ -90,6 +91,7 @@ export class ServiceWorkflowService {
     private readonly workerProfiles: WorkerProfileService,
     private readonly events: WorkflowEventRegistry,
     private readonly visitPayments: VisitPaymentRegistry,
+    private readonly noShowConfig: NoShowConfig,
   ) {}
 
   // ---------------------------------------------------------------------
@@ -543,7 +545,7 @@ export class ServiceWorkflowService {
    * El cliente reporta que el trabajador no llego. Solo registra el hecho:
    * no cambia el estado del pedido, no penaliza ni toca calificaciones.
    * Un reporte por pedido: repetirlo devuelve el existente (idempotente).
-   * La condicion de tiempo esta aislada en no-show-timing.policy.ts.
+   *    * Solo desde la hora de inicio acordada + la tolerancia (RF-36, 30 min).
    */
   async reportNoShow(
     clientId: string,
@@ -567,11 +569,11 @@ export class ServiceWorkflowService {
         !isNoShowReportAllowedAt({
           now,
           proposedStartAt: terms.proposedStartAt,
-          estimatedDurationMinutes: terms.estimatedDurationMinutes,
+          toleranceMinutes: this.noShowConfig.toleranceMinutes,
         })
       ) {
         throw new ConflictException(
-          'Todavía no se puede reportar la inasistencia de este trabajo.',
+            `Todavía no se puede reportar la inasistencia: hay ${this.noShowConfig.toleranceMinutes} minutos de tolerancia después de la hora de inicio acordada.`,
         );
       }
       const report = await tx.noShowReport.create({

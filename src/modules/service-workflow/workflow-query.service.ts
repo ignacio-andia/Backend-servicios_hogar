@@ -4,6 +4,9 @@ import {
   type OrderStatus,
   Prisma,
 } from '../../generated/prisma/client.js';
+import { NoShowConfig } from './no-show.config.js';
+import { noShowReportableFrom } from './no-show-timing.policy.js';
+import { NO_SHOW_REPORTABLE_STATUSES } from './workflow.rules.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { OffersService } from '../offers/offers.service.js';
 import { OrdersService } from '../orders/orders.service.js';
@@ -48,6 +51,12 @@ export interface WorkflowView {
   additionalBudgets: AdditionalBudgetView[];
   execution: ExecutionView | null;
   noShowReport: NoShowView | null;
+    /**
+   * RF-36: desde cuando el cliente puede reportar la inasistencia (inicio
+   * acordado + tolerancia). Null si ya no corresponde: otro estado o ya
+   * reportada.
+   */
+  noShowReportableFrom: Date | null;
 }
 
 /**
@@ -62,6 +71,7 @@ export class WorkflowQueryService {
     private readonly prisma: PrismaService,
     private readonly offers: OffersService,
     private readonly orders: OrdersService,
+    private readonly noShow: NoShowConfig,
   ) {}
 
   /**
@@ -257,6 +267,12 @@ export class WorkflowQueryService {
       this.getExecution(orderId),
       this.prisma.noShowReport.findUnique({ where: { orderId } }),
     ]);
+        const reportable =
+      noShow === null &&
+      NO_SHOW_REPORTABLE_STATUSES.includes(participation.status);
+    const terms = reportable
+      ? await this.offers.getAcceptedOfferTerms(this.prisma, orderId)
+      : null;
     return {
       orderId,
       status: participation.status,
@@ -264,6 +280,12 @@ export class WorkflowQueryService {
       additionalBudgets,
       execution,
       noShowReport: noShow ? toNoShowView(noShow) : null,
+      noShowReportableFrom: terms
+        ? noShowReportableFrom(
+            terms.proposedStartAt,
+            this.noShow.toleranceMinutes,
+          )
+        : null,
     };
   }
 }

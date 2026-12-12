@@ -857,9 +857,21 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
   });
 
   // ---------------------------------------------------------------------
-  describe('RF-36: inasistencia (solo registro)', () => {
+    describe('RF-36: inasistencia', () => {
+        /**
+     * Mueve el inicio acordado al pasado. Una oferta aceptada no se modifica
+     * (trigger offers_guard); solo en pruebas se usa el ajuste de
+     * mantenimiento, activo unicamente dentro de esta transaccion.
+     */
+    const startedAgo = (orderId: string, minutes: number) =>
+      prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.audit_maintenance', 'on', true)`;
+        await tx.$executeRaw`UPDATE "offers" SET "proposed_start_at" = now() - make_interval(mins => ${minutes}) WHERE "order_id" = ${orderId}::uuid AND "status" = 'ACEPTADA'`;
+      });
+
     it('registra el hecho una vez, sin cambiar el estado ni penalizar', async () => {
       const { orderId } = await agreedOrder();
+      await startedAgo(orderId, 31);
       await post(worker, `/orders/${orderId}/no-show`, {}).expect(404);
       await post(client2, `/orders/${orderId}/no-show`, {}).expect(404);
       const first = await post(client, `/orders/${orderId}/no-show`, {
@@ -876,11 +888,31 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect(
         seen.filter((e) => e.type === 'INASISTENCIA_REPORTADA'),
       ).toHaveLength(1);
+      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(200);
+      expect(workflow.body.noShowReportableFrom).toBeNull();
+    });
+
+    it('respeta la tolerancia de 30 minutos despues del inicio acordado', async () => {
+      const { orderId } = await agreedOrder();
+      await startedAgo(orderId, 10);
+      const early = await post(client, `/orders/${orderId}/no-show`, {}).expect(409);
+      expect(early.body.message).toMatch(/30 minutos de tolerancia/);
+      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(200);
+      const from = new Date(workflow.body.noShowReportableFrom as string);
+      // Inicio hace 10 min + 30 de tolerancia: unos 20 min en el futuro.
+      expect(from.getTime() - Date.now()).toBeGreaterThan(18 * 60_000);
+      expect(from.getTime() - Date.now()).toBeLessThan(22 * 60_000);
+      expect(await prisma.noShowReport.count({ where: { orderId } })).toBe(0);
+
+      await startedAgo(orderId, 30);
+      await post(client, `/orders/${orderId}/no-show`, {}).expect(200);
     });
 
     it('no se reporta con el trabajo ya iniciado', async () => {
       const orderId = await executingOrder();
       await post(client, `/orders/${orderId}/no-show`, {}).expect(409);
+      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(200);
+      expect(workflow.body.noShowReportableFrom).toBeNull();
     });
   });
 
@@ -1456,6 +1488,86 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect((await queries.getAgreedAmount(orderId))?.totalAmount).toBe(
         '146.00',
       );
+    });
+  });
+
+  // ---------------------------------------------------------------------
+  // Al final a proposito: la suspension deja a worker2 suspendido.
+  describe('RF-36: historial del trabajador y medidas del administrador', () => {
+    /** Pedido de worker2 con la inasistencia reportada (inicio hace 31 min). */
+    const noShowOrder = async () => {
+      const { orderId } = await agreedOrder({ by: worker2 });
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.audit_maintenance', 'on', true)`;
+        await tx.$executeRaw`UPDATE "offers" SET "proposed_start_at" = now() - interval '31 minutes' WHERE "order_id" = ${orderId}::uuid AND "status" = 'ACEPTADA'`;
+      });
+      const res = await post(client, `/orders/${orderId}/no-show`, {
+        description: 'No llego',
+      }).expect(200);
+      return { orderId, reportId: res.body.report.id as string };
+    };
+    const measure = (user: PublicUser, reportId: string, body: object) =>
+      post(user, `/admin/no-shows/${reportId}/measure`, body);
+
+    it('lista el historial del trabajador y registra una advertencia con aviso', async () => {
+      const first = await noShowOrder();
+      const second = await noShowOrder();
+      await get(client, '/admin/no-shows').expect(403);
+      await get(admin, '/admin/no-shows?state=NO_VALE').expect(400);
+
+      const history = await get(admin, `/admin/no-shows?workerId=${worker2.id}`).expect(200);
+      expect(history.body.meta.total).toBe(2);
+      expect(history.body.data[0]).toMatchObject({
+        id: second.reportId,
+        orderId: second.orderId,
+        worker: { id: worker2.id },
+        client: { id: client.id },
+        workerNoShows: 2,
+        measure: null,
+      });
+
+      await measure(admin, randomUUID(), { measure: 'ADVERTENCIA', note: 'x' }).expect(404);
+      await measure(admin, first.reportId, { measure: 'NO_VALE', note: 'x' }).expect(400);
+      await measure(admin, first.reportId, { measure: 'ADVERTENCIA', note: '  ' }).expect(400);
+      const warned = await measure(admin, first.reportId, {
+        measure: 'ADVERTENCIA',
+        note: 'Primera vez',
+      }).expect(200);
+      expect(warned.body).toMatchObject({
+        measure: 'ADVERTENCIA',
+        measureNote: 'Primera vez',
+        measuredBy: { id: admin.id },
+      });
+      await measure(admin, first.reportId, { measure: 'DESESTIMADA', note: 'otra' }).expect(409);
+      expect(
+        await prisma.notification.count({
+          where: { userId: worker2.id, type: 'INASISTENCIA_MEDIDA', resourceId: first.orderId },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.adminAuditLog.count({
+          where: { entityType: 'INASISTENCIA', entityId: first.reportId },
+        }),
+      ).toBe(1);
+
+      const pending = await get(
+        admin,
+        `/admin/no-shows?workerId=${worker2.id}&state=PENDIENTE`,
+      ).expect(200);
+      expect(pending.body.data.map((r: { id: string }) => r.id)).toEqual([second.reportId]);
+    });
+
+    it('la suspension suspende el perfil del trabajador', async () => {
+      const { reportId } = await noShowOrder();
+      const res = await measure(admin, reportId, {
+        measure: 'SUSPENSION',
+        note: 'Tercera inasistencia',
+      }).expect(200);
+      expect(res.body.measure).toBe('SUSPENSION');
+      const profile = await prisma.workerProfile.findUniqueOrThrow({
+        where: { userId: worker2.id },
+      });
+      expect(profile.status).toBe('SUSPENDIDO');
     });
   });
 });

@@ -182,11 +182,19 @@ aplicación se arma sin PaymentsModule.
 
 ## Pendientes y decisiones aisladas (no implementar sin confirmación)
 
-- **Inasistencia (RF-36):** solo se registra el hecho (uno por pedido,
-  idempotente). La condición de tiempo (`now >= proposedStartAt`, tolerancia)
-  está aislada en `no-show-timing.policy.ts` y hoy no restringe; solo se exige
-  estado ACORDADO o ANTICIPO_REGISTRADO. Sin republicación, cambio de estado ni
-  efecto en estrellas.
+- **Inasistencia (RF-36):** el cliente la reporta desde la hora de inicio
+  acordada + la tolerancia (`NO_SHOW_TOLERANCE_MINUTES`, 30 min por defecto,
+  definida por el docente); antes responde 409. `GET /orders/:id/workflow`
+  expone `noShowReportableFrom` para que el frontend muestre desde cuándo.
+  Uno por pedido e idempotente; no cambia el estado del pedido.
+- **Historial y medidas (RF-36):** `GET /admin/no-shows?workerId=&state=PENDIENTE|CON_MEDIDA`
+  lista las inasistencias (de la más reciente), con el total de cada
+  trabajador (`workerNoShows`). `POST /admin/no-shows/:reportId/measure`
+  `{ measure, note }` registra una medida por reporte (409 si ya tiene):
+  ADVERTENCIA avisa al trabajador (`INASISTENCIA_MEDIDA`); SUSPENSION usa la
+  suspensión del perfil que ya existe (historial, bitácora y aviso
+  `PERFIL_SUSPENDIDO`); DESESTIMADA no tiene efecto. Queda en la bitácora
+  (`INASISTENCIA`).
 - **Cancelación (RF-34):** no decide nada sobre el anticipo.
 - **«Días calendario»:** se interpretan como 168 h exactas.
 - `materials` del adicional es obligatorio (RF-26 lo lista junto a monto y motivo).

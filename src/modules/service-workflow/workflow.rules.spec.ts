@@ -4,7 +4,10 @@ import {
   isConformityWindowOver,
   isWithinConformityWindow,
 } from './workflow.rules.js';
-import { isNoShowReportAllowedAt } from './no-show-timing.policy.js';
+import {
+  isNoShowReportAllowedAt,
+  noShowReportableFrom,
+} from './no-show-timing.policy.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -41,15 +44,25 @@ describe('plazo de conformidad y reclamo (RN-10)', () => {
   });
 });
 
-describe('condicion de tiempo de la inasistencia (RF-36)', () => {
-  it('esta aislada y NO restringe nada mientras el docente no la defina', () => {
-    const proposedStartAt = new Date('2030-01-01T10:00:00Z');
-    expect(
-      isNoShowReportAllowedAt({
-        now: new Date('2026-01-01T00:00:00Z'),
-        proposedStartAt,
-        estimatedDurationMinutes: 60,
-      }),
-    ).toBe(true);
+describe('tolerancia de la inasistencia (RF-36)', () => {
+  const proposedStartAt = new Date('2026-12-10T14:00:00Z');
+  const at = (iso: string) =>
+    isNoShowReportAllowedAt({
+      now: new Date(iso),
+      proposedStartAt,
+      toleranceMinutes: 30,
+    });
+
+  it('se puede reportar desde el inicio acordado mas la tolerancia', () => {
+    expect(noShowReportableFrom(proposedStartAt, 30)).toEqual(
+      new Date('2026-12-10T14:30:00Z'),
+    );
+  });
+
+  it('no antes de que termine la tolerancia, si justo al terminar', () => {
+    expect(at('2026-12-10T13:00:00Z')).toBe(false);
+    expect(at('2026-12-10T14:29:59Z')).toBe(false);
+    expect(at('2026-12-10T14:30:00Z')).toBe(true);
+    expect(at('2026-12-10T18:00:00Z')).toBe(true);
   });
 });
