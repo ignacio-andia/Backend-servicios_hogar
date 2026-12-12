@@ -849,6 +849,12 @@ export class PaymentsService {
       comparison: summary.comparison,
       difference: money(summary.difference),
       methodsMatch: summary.methodsMatch,
+      reconciled: summary.reconciled,
+      reconciledAt: summary.reconciled
+        ? new Date(
+            Math.max(...declarations.map((item) => item.createdAt.getTime())),
+          )
+        : null,
     };
   }
 
@@ -936,9 +942,12 @@ export class PaymentsService {
         type: NotificationType.PAGO_DECLARADO,
         title: 'Pago declarado',
         message:
-          event.declaredBy === 'CLIENTE'
+          (event.declaredBy === 'CLIENTE'
             ? `El cliente declaró haber pagado el ${label} (Bs ${event.amount.toFixed(2)}).`
-            : `El trabajador confirmó haber recibido el ${label} (Bs ${event.amount.toFixed(2)}).`,
+            : `El trabajador confirmó haber recibido el ${label} (Bs ${event.amount.toFixed(2)}).`) +
+          (event.view.reconciled
+            ? ' Los montos coinciden: el pago quedó conciliado.'
+            : ''),
         resource,
       },
       tx,

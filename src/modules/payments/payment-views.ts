@@ -30,11 +30,15 @@ export interface PaymentView {
   /** Que confirmacion exige el concepto; la del cliente es siempre opcional. */
   requiredConfirmation: RequiredConfirmation;
   declarations: DeclarationView[];
-  /** Comparacion INFORMATIVA entre las declaraciones; no es una conciliacion. */
+  /** Comparacion entre las declaraciones; MONTOS_COINCIDEN es un pago conciliado. */
   comparison: DeclarationComparison;
   /** trabajador - cliente, solo si ambas declararon. */
   difference: string | null;
   methodsMatch: boolean | null;
+  /** RF-42: cliente y trabajador declararon el mismo monto. */
+  reconciled: boolean;
+  /** Fecha de la segunda declaracion, la que concilio el pago; null si no esta conciliado. */
+  reconciledAt: Date | null;
 }
 
 export interface BalanceView {

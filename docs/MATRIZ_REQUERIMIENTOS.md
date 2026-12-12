@@ -15,8 +15,8 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 
 | Estado                       | RF (56) | RNF (10) |
 | ---------------------------- | ------- | -------- |
-| IMPLEMENTADO Y VERIFICADO    | 39      | 3        |
-| IMPLEMENTADO PARCIALMENTE    | 15      | 3        |
+| IMPLEMENTADO Y VERIFICADO    | 40      | 3        |
+| IMPLEMENTADO PARCIALMENTE    | 14      | 3        |
 | PENDIENTE                    | 2       | 0        |
 | NO APLICA / FUERA DE ALCANCE | 0       | 4        |
 
@@ -65,7 +65,7 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 | RF-39 | Registro del anticipo                            | IMPLEMENTADO Y VERIFICADO | `payments/payments.service.ts`                                                                     | `t/payments-reviews.e2e`                                              | Base: monto de la oferta (adicionales: por confirmar). Comprobante QR: ver RF-41.                         |
 | RF-40 | Confirmación del pago final                      | IMPLEMENTADO Y VERIFICADO | `payments/payments.service.ts`                                                                     | `t/payments-reviews.e2e`                                              | Pago parcial «por confirmar».                                                                             |
 | RF-41 | Constancias                                      | IMPLEMENTADO PARCIALMENTE | `payments/payments.service.ts`                                                                     | `t/payments-reviews.e2e`                                              | No se puede subir un comprobante (criterio 2).                                                            |
-| RF-42 | Confirmación «Ya pagué»                          | IMPLEMENTADO PARCIALMENTE | `payments/payments.service.ts`                                                                     | `t/payments-reviews.e2e`                                              | Compara montos, pero no marca el pago como «conciliado» (criterio 2).                                     |
+| RF-42 | Confirmación «Ya pagué»                          | IMPLEMENTADO Y VERIFICADO | `payments/payments.service.ts`, `payments/payment-declarations.ts`                                 | `t/payments-reviews.e2e`                                              | Con el mismo monto de las dos partes el pago figura como conciliado (`reconciled`, criterio 2); un monto distinto va a revisión (A1). |
 | RF-43 | Aviso de pago directo                            | IMPLEMENTADO Y VERIFICADO | `payments/payments.rules.ts`                                                                       | `t/payments-reviews.e2e`                                              | La pantalla es del frontend.                                                                              |
 | RF-44 | Calificación mutua                               | IMPLEMENTADO PARCIALMENTE | `reviews/reviews.service.ts`, `reviews/review-eligibility.policy.ts`                               | `t/payments-reviews.e2e`                                              | Deshabilitada hasta definir los estados; sin marcado de lenguaje ofensivo (A1).                           |
 | RF-45 | Calificar solo trabajos terminados               | IMPLEMENTADO PARCIALMENTE | `reviews/reviews.service.ts`, `reviews/reviews.config.ts`                                          | `t/payments-reviews.e2e`, `t/hardening.e2e`                           | Lógica probada con configuración de prueba; en la aplicación está deshabilitada (CU-44 contradice CU-45). |

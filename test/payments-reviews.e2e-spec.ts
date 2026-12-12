@@ -413,6 +413,8 @@ describe('Pagos, calificaciones, seguimiento, avisos y agenda (RF-29 a RF-33, RF
         comparison: 'MONTOS_DIFERENTES',
         difference: '10.13',
         methodsMatch: false,
+        reconciled: false,
+        reconciledAt: null,
       });
       for (const user of [client, worker, admin]) {
         const found = await notificationsOf(user.id, 'PAGO_CON_DIFERENCIA');
@@ -425,6 +427,58 @@ describe('Pagos, calificaciones, seguimiento, avisos y agenda (RF-29 a RF-33, RF
         ),
       ).toBe(true);
       await get(client, '/admin/payments/differences').expect(403);
+    });
+
+    it('RF-42: con el mismo monto el pago queda conciliado, aunque el metodo difiera', async () => {
+      const { orderId } = await agreedOrder();
+      const first = await declare(client, orderId, 'ANTICIPO', {
+        amount: '30.13',
+        method: 'QR',
+      }).expect(201);
+      expect(first.body.payment).toMatchObject({
+        comparison: 'SOLO_CLIENTE',
+        reconciled: false,
+        reconciledAt: null,
+      });
+
+      const res = await declare(worker, orderId, 'ANTICIPO').expect(201);
+      expect(res.body.payment).toMatchObject({
+        comparison: 'MONTOS_COINCIDEN',
+        methodsMatch: false,
+        reconciled: true,
+      });
+      const rows = await prisma.paymentDeclaration.findMany({
+        where: { payment: { orderId } },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(new Date(res.body.payment.reconciledAt).getTime()).toBe(
+        rows[1].createdAt.getTime(),
+      );
+
+      const overview = await get(client, `/orders/${orderId}/payments`).expect(
+        200,
+      );
+      expect(
+        overview.body.payments.find(
+          (p: { concept: string }) => p.concept === 'ANTICIPO',
+        ),
+      ).toMatchObject({ reconciled: true });
+
+      const notices = await prisma.notification.findMany({
+        where: {
+          userId: client.id,
+          type: 'PAGO_DECLARADO',
+          resourceId: orderId,
+        },
+      });
+      expect(notices.map((n) => n.message)).toEqual([
+        expect.stringContaining('el pago quedó conciliado'),
+      ]);
+      expect(
+        await prisma.notification.count({
+          where: { type: 'PAGO_CON_DIFERENCIA', resourceId: orderId },
+        }),
+      ).toBe(0);
     });
 
     it('avisa a la contraparte de cada declaracion (dentro de la transaccion)', async () => {
