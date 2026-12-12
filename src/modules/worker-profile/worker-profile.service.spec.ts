@@ -1768,6 +1768,61 @@ describe('WorkerProfileService', () => {
     });
   });
 
+  describe('perfil publico (RF-11, RF-46)', () => {
+    it('incluye los horarios activos ordenados y nada privado', async () => {
+      (prisma.workerProfile as Record<string, unknown>).findFirst = vi
+        .fn()
+        .mockResolvedValue({
+          userId: USER_ID,
+          yearsOfExperience: 4,
+          description: 'Plomero',
+          zoneId: ZONE_A,
+          specialties: [{ categoryId: CATEGORY }],
+          schedules: [
+            { dayOfWeek: WeekDay.LUNES, startMinutes: 480, endMinutes: 720 },
+            {
+              dayOfWeek: WeekDay.MIERCOLES,
+              startMinutes: 840,
+              endMinutes: 1080,
+            },
+          ],
+          user: { firstName: 'Juan', lastName: 'Pérez' },
+        });
+
+      const view = await service.getPublicProfile(USER_ID);
+
+      expect(view.schedules).toEqual([
+        { dayOfWeek: WeekDay.LUNES, startTime: '08:00', endTime: '12:00' },
+        { dayOfWeek: WeekDay.MIERCOLES, startTime: '14:00', endTime: '18:00' },
+      ]);
+      const findFirst = (prisma.workerProfile as Record<string, unknown>)
+        .findFirst as ReturnType<typeof vi.fn>;
+      expect(findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            schedules: expect.objectContaining({ where: { isActive: true } }),
+          }),
+        }),
+      );
+      const select = findFirst.mock.calls[0][0].select as Record<
+        string,
+        unknown
+      >;
+      expect(Object.keys(select)).not.toContain('documents');
+      expect(JSON.stringify(view)).not.toMatch(/email|phone|status/);
+    });
+
+    it('responde 404 si el perfil no es publico', async () => {
+      (prisma.workerProfile as Record<string, unknown>).findFirst = vi
+        .fn()
+        .mockResolvedValue(null);
+
+      await expect(service.getPublicProfile(USER_ID)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
   describe('findProfilesWithInactiveZone (RF-49)', () => {
     it('usa las zonas inactivas de CatalogsService y no cambia ninguna zona', async () => {
       catalogs.findAll.mockResolvedValue([
