@@ -12,6 +12,7 @@ describe('puerto del cobro de la visita (VisitPaymentRegistry)', () => {
       {} as never,
       {} as never,
       new VisitPaymentRegistry(),
+      { toleranceMinutes: 30 } as never,
     );
 
     await expect(
