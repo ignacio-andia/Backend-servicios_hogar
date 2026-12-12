@@ -25,6 +25,8 @@ import { ListOwnOrdersQueryDto } from './dto/list-orders-query.dto.js';
 import { UpdateOrderDto } from './dto/update-order.dto.js';
 import { CancelOrderDto } from './dto/cancel-order.dto.js';
 import type { UploadedImageFile } from './images/order-image.processor.js';
+import { publishedRange } from './admin-orders.rules.js';
+import type { ListAdminOrdersQueryDto } from './dto/admin-orders-query.dto.js';
 import {
   imageKeys,
   OrderImagesService,
@@ -300,12 +302,23 @@ export class OrdersService {
   // ---------------------------------------------------------------------
 
   async listForAdmin({
-    status,
-    page,
-    limit,
-  }: ListOwnOrdersQueryDto): Promise<PaginatedOrders<AdminOrderSummary>> {
-    const now = await dbNow(this.prisma);
-    const where = ownStatusFilter(status, now);
+  status,
+  categoryId,
+  zoneId,
+  from,
+  to,
+  page,
+  limit,
+}: ListAdminOrdersQueryDto): Promise<PaginatedOrders<AdminOrderSummary>> {
+  const published = publishedRange(from, to);
+  const now = await dbNow(this.prisma);
+  // RF-50: el estado efectivo mas categoria, zona y dias de publicacion.
+  const where: Prisma.OrderWhereInput = {
+    ...ownStatusFilter(status, now),
+    ...(categoryId ? { categoryId } : {}),
+    ...(zoneId ? { zoneId } : {}),
+    ...(published ? { publishedAt: published } : {}),
+  };
     const [orders, total] = await this.prisma.$transaction([
       this.prisma.order.findMany({
         where,

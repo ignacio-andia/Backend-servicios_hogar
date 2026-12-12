@@ -19,6 +19,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { ListAdminOrdersQueryDto } from './dto/admin-orders-query.dto.js';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { RoleName } from '../../generated/prisma/enums.js';
 import { Auth } from '../auth/decorators/auth.decorator.js';
@@ -189,7 +190,7 @@ export class OrdersController {
   @Get('admin')
   @Auth(RoleName.ADMINISTRADOR)
   listForAdmin(
-    @Query() query: ListOwnOrdersQueryDto,
+  @Query() query: ListAdminOrdersQueryDto,
   ): Promise<PaginatedOrders<AdminOrderSummary>> {
     return this.orders.listForAdmin(query);
   }

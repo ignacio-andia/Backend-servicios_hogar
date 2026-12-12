@@ -2660,6 +2660,58 @@ describe('OrdersModule (e2e)', () => {
       });
     });
   });
+  describe('RF-50: filtros del listado del administrador', () => {
+    const list = (query: string, user: PublicUser = admin) =>
+      http().get(`${BASE}/admin?${query}`).set('Authorization', auth(user));
+    /** Dia de hoy y de manana en Bolivia (UTC-4), con el formato AAAA-MM-DD. */
+    const boliviaDate = (days = 0) =>
+      new Date(Date.now() - 4 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+    const ids = (body: { data: { id: string }[] }) => body.data.map((o) => o.id);
+
+    it('filtra por categoria, zona y dia de publicacion', async () => {
+      const mine = await createOrder(
+        client,
+        orderFields({
+          categoryId: catB.id,
+          zoneId: zoneB.id,
+          description: `Pedido para probar filtros RF-50 ${randomUUID()}`,
+        }),
+      ).expect(201);
+      const other = await createOrder(
+        client,
+        orderFields({ description: `Otro pedido para probar filtros ${randomUUID()}` }),
+      ).expect(201);
+      const mineId = mine.body.order.id as string;
+      const otherId = other.body.order.id as string;
+
+      const byCatalogs = await list(`categoryId=${catB.id}&zoneId=${zoneB.id}`).expect(200);
+      expect(ids(byCatalogs.body)).toContain(mineId);
+      expect(ids(byCatalogs.body)).not.toContain(otherId);
+      for (const row of byCatalogs.body.data as {
+        category: { id: string };
+        zone: { id: string };
+      }[]) {
+        expect(row.category.id).toBe(catB.id);
+        expect(row.zone.id).toBe(zoneB.id);
+      }
+
+      const today = boliviaDate();
+      expect(
+        ids((await list(`categoryId=${catB.id}&from=${today}&to=${today}`).expect(200)).body),
+      ).toContain(mineId);
+      expect(
+        ids((await list(`categoryId=${catB.id}&from=${boliviaDate(1)}`).expect(200)).body),
+      ).not.toContain(mineId);
+    });
+
+    it('valida los filtros y solo responde al administrador', async () => {
+      await list('categoryId=x').expect(400);
+      await list('from=10/12/2026').expect(400);
+      await list('from=2026-02-30').expect(400);
+      await list('from=2026-12-10&to=2026-12-01').expect(400);
+      await list(`zoneId=${zoneA.id}`, client).expect(403);
+    });
+  });
   describe('T5.4: limpieza de pedidos vencidos y cancelados', () => {
     const ANONYMIZED = 'Descripción no disponible por cierre del pedido.';
     const retention = () => app.get(OrderRetentionService);
