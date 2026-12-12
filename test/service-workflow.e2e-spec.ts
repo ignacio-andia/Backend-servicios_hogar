@@ -1616,6 +1616,29 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect(pending.body.data.map((r: { id: string }) => r.id)).toEqual([second.reportId]);
     });
 
+    it('las inasistencias confirmadas se reflejan junto a la calificacion (RF-36)', async () => {
+      const profile = () =>
+        http().get(`/api/workers/${worker2.id}/public-profile`).expect(200);
+      const before = (await profile()).body.rating.confirmedNoShows as number;
+
+      // Una advertencia confirma la inasistencia.
+      const warned = await noShowOrder();
+      expect((await profile()).body.rating.confirmedNoShows).toBe(before);
+      await measure(admin, warned.reportId, {
+        measure: 'ADVERTENCIA',
+        note: 'Otra vez',
+      }).expect(200);
+      expect((await profile()).body.rating.confirmedNoShows).toBe(before + 1);
+
+      // Una desestimada no cuenta.
+      const dismissed = await noShowOrder();
+      await measure(admin, dismissed.reportId, {
+        measure: 'DESESTIMADA',
+        note: 'El cliente se equivoco de fecha',
+      }).expect(200);
+      expect((await profile()).body.rating.confirmedNoShows).toBe(before + 1);
+    });
+
     it('la suspension suspende el perfil del trabajador', async () => {
       const { reportId } = await noShowOrder();
       const res = await measure(admin, reportId, {
