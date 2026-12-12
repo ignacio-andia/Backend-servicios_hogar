@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { INestApplication } from '@nestjs/common';
@@ -26,6 +26,7 @@ import {
 import { OrderExpirationService } from '../src/modules/orders/order-expiration.service.js';
 import type { OrderActor } from '../src/modules/orders/order-history.js';
 import { OrdersService } from '../src/modules/orders/orders.service.js';
+import { PAYMENT_REFERENCES_NAMESPACE } from '../src/modules/payments/payment-references.service.js';
 import { statusEligibilityPolicy } from '../src/modules/reviews/review-eligibility.policy.js';
 import { ReviewsConfig } from '../src/modules/reviews/reviews.config.js';
 import {
@@ -342,6 +343,197 @@ describe('Pagos, calificaciones, seguimiento, avisos y agenda (RF-29 a RF-33, RF
       await expect(
         prisma.serviceReceipt.deleteMany({ where: { orderId } }),
       ).rejects.toThrow();
+    });
+  });
+
+  // ---------------------------------------------------------------------
+  describe('Comprobante adjunto a la declaracion (RF-41 criterio 2)', () => {
+    const declareWithReference = (
+      user: PublicUser,
+      orderId: string,
+      concept: string,
+      file: Buffer,
+      fields: { amount: string; method: string } = {
+        amount: '30.13',
+        method: 'QR',
+      },
+    ) =>
+      http()
+        .post(`/api/orders/${orderId}/payments/${concept}/declarations`)
+        .set('Authorization', auth(user))
+        .field('amount', fields.amount)
+        .field('method', fields.method)
+        .attach('reference', file, { filename: 'comprobante.jpg' });
+    const referenceUrl = (orderId: string, declarationId: string) =>
+      `/orders/${orderId}/payments/declarations/${declarationId}/reference`;
+    const storedReferences = async () =>
+      readdir(path.join(storageDir, PAYMENT_REFERENCES_NAMESPACE)).catch(
+        () => [],
+      );
+    const binary = (req: request.Test) =>
+      req.buffer(true).parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
+    let receiptPhoto: Buffer;
+
+    beforeAll(async () => {
+      // Captura de un pago por QR con EXIF que no debe conservarse.
+      receiptPhoto = await sharp({
+        create: { width: 720, height: 1280, channels: 3, background: '#fff' },
+      })
+        .jpeg()
+        .withMetadata({ exif: { IFD0: { Copyright: 'secreto' } } })
+        .toBuffer();
+    });
+
+    it('se guarda como referencia: WebP sin metadatos y visible para las partes y el administrador', async () => {
+      const { orderId } = await agreedOrder();
+      const before = (await storedReferences()).length;
+      const res = await declareWithReference(
+        client,
+        orderId,
+        'ANTICIPO',
+        receiptPhoto,
+      ).expect(201);
+      const [declaration] = res.body.payment.declarations;
+      expect(declaration).toMatchObject({
+        declaredBy: 'CLIENTE',
+        method: 'QR',
+        amount: '30.13',
+        hasReference: true,
+      });
+      expect(declaration).not.toHaveProperty('referenceFileKey');
+      expect(await storedReferences()).toHaveLength(before + 1);
+
+      const receipts = await get(worker, `/orders/${orderId}/receipts`).expect(
+        200,
+      );
+      expect(receipts.body.referenceNotice).toMatch(/solo una referencia/);
+      expect(receipts.body.payments[0].declaration.hasReference).toBe(true);
+
+      for (const viewer of [client, worker, admin]) {
+        const file = await binary(
+          get(viewer, referenceUrl(orderId, declaration.id)),
+        ).expect(200);
+        expect(file.headers['content-type']).toBe('image/webp');
+        expect(file.headers['cache-control']).toBe('private, no-store');
+        expect(file.headers['x-content-type-options']).toBe('nosniff');
+        const meta = await sharp(file.body as Buffer).metadata();
+        expect(meta.format).toBe('webp');
+        expect(meta.exif).toBeUndefined();
+        expect((file.body as Buffer).includes(Buffer.from('secreto'))).toBe(
+          false,
+        );
+      }
+      await get(client2, referenceUrl(orderId, declaration.id)).expect(404);
+      await get(worker2, referenceUrl(orderId, declaration.id)).expect(404);
+      const other = await agreedOrder();
+      await get(client, referenceUrl(other.orderId, declaration.id)).expect(
+        404,
+      );
+      await http()
+        .get(`/api${referenceUrl(orderId, declaration.id)}`)
+        .expect(401);
+
+      const notice = await prisma.notification.findFirstOrThrow({
+        where: {
+          userId: worker.id,
+          type: 'PAGO_DECLARADO',
+          resourceId: orderId,
+        },
+      });
+      expect(notice.message).toContain(
+        'Adjuntó un comprobante como referencia.',
+      );
+    });
+
+    it('sin comprobante la declaracion sigue igual (JSON) y no hay archivo que abrir', async () => {
+      const { orderId } = await agreedOrder();
+      const res = await declare(client, orderId, 'ANTICIPO').expect(201);
+      const [declaration] = res.body.payment.declarations;
+      expect(declaration.hasReference).toBe(false);
+      await get(client, referenceUrl(orderId, declaration.id)).expect(404);
+      await get(client, referenceUrl(orderId, 'no-es-uuid')).expect(400);
+    });
+
+    it('un archivo que no es imagen o demasiado grande no registra la declaracion ni deja archivos', async () => {
+      const { orderId } = await agreedOrder();
+      const before = (await storedReferences()).length;
+      await declareWithReference(
+        client,
+        orderId,
+        'ANTICIPO',
+        Buffer.from('no soy una imagen'),
+      ).expect(400);
+      const tooBig = await declareWithReference(
+        client,
+        orderId,
+        'ANTICIPO',
+        Buffer.alloc(10 * 1024 * 1024 + 1, 1),
+      ).expect(413);
+      expect(tooBig.body.message).toMatch(/como máximo 10 MB/);
+      expect(
+        await prisma.paymentDeclaration.count({
+          where: { payment: { orderId } },
+        }),
+      ).toBe(0);
+      expect(await storedReferences()).toHaveLength(before);
+    });
+
+    it('si la declaracion no se registra, el comprobante se descarta', async () => {
+      const { orderId } = await agreedOrder();
+      await declare(client, orderId, 'ANTICIPO').expect(201);
+      const before = (await storedReferences()).length;
+      // Ya declaro: 409 y el archivo nuevo no queda guardado.
+      await declareWithReference(
+        client,
+        orderId,
+        'ANTICIPO',
+        receiptPhoto,
+      ).expect(409);
+      // Confirmacion repetida del trabajador (idempotente): tampoco lo guarda.
+      await declare(worker, orderId, 'ANTICIPO').expect(201);
+      const replay = await declareWithReference(
+        worker,
+        orderId,
+        'ANTICIPO',
+        receiptPhoto,
+        { amount: '30.13', method: 'EFECTIVO' },
+      ).expect(201);
+      expect(
+        replay.body.payment.declarations.every(
+          (item: { hasReference: boolean }) => !item.hasReference,
+        ),
+      ).toBe(true);
+      // Un tercero: 404 antes de procesar el archivo.
+      await declareWithReference(
+        client2,
+        orderId,
+        'ANTICIPO',
+        receiptPhoto,
+      ).expect(404);
+      expect(await storedReferences()).toHaveLength(before);
+    });
+
+    it('la base exige la clave y el peso del comprobante juntos', async () => {
+      const { orderId } = await agreedOrder();
+      const payment = await prisma.payment.create({
+        data: { orderId, concept: 'SALDO', expectedAmount: null },
+      });
+      await expect(
+        prisma.paymentDeclaration.create({
+          data: {
+            paymentId: payment.id,
+            declaredBy: 'CLIENTE',
+            userId: client.id,
+            method: 'QR',
+            amount: '10.00',
+            referenceFileKey: 'payment-references/x.webp',
+          },
+        }),
+      ).rejects.toThrow(/payment_declarations_reference_check/);
     });
   });
 

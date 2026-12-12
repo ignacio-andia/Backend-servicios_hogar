@@ -11,6 +11,7 @@ import type { OffersService } from '../offers/offers.service.js';
 import type { OrdersService } from '../orders/orders.service.js';
 import type { WorkflowQueryService } from '../service-workflow/workflow-query.service.js';
 import type { WorkerProfileService } from '../worker-profile/worker-profile.service.js';
+import type { PaymentReferencesService } from './payment-references.service.js';
 import type { PaymentsConfig } from './payments.config.js';
 import { PaymentsService } from './payments.service.js';
 
@@ -109,6 +110,7 @@ function setup({ status = OrderStatus.ACORDADO as OrderStatus } = {}) {
     workerProfiles as unknown as WorkerProfileService,
     notifications as unknown as NotificationsService,
     { advanceConfirmedBy: 'TRABAJADOR' } as PaymentsConfig,
+    {} as PaymentReferencesService,
   );
   const declare = (
     userId: string,
@@ -148,6 +150,7 @@ describe('PaymentsService.hasValidAdvanceConfirmation (puerto de Orders)', () =>
       unused,
       unused,
       offers as unknown as OffersService,
+      unused,
       unused,
       unused,
       unused,
