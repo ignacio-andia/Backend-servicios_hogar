@@ -23,6 +23,7 @@ import {
   CatalogsService,
 } from '../src/modules/catalogs/catalogs.service.js';
 import { ClaimsConfig } from '../src/modules/claims/claims.config.js';
+import { ClaimOverdueNotifierService } from '../src/modules/claims/claim-overdue-notifier.service.js';
 import { OrderRetentionService } from '../src/modules/orders/order-retention.service.js';
 import { OrdersService } from '../src/modules/orders/orders.service.js';
 import { ConformityClosureService } from '../src/modules/service-workflow/conformity-closure.service.js';
@@ -622,6 +623,46 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
     it('un pedido no terminado no admite reclamo', async () => {
       const orderId = await executingOrder();
       await claim(client, orderId).expect(409);
+    });
+
+    it('avisa una sola vez al responsable cuando su reclamo vence (RN-10)', async () => {
+      const notifier = app.get(ClaimOverdueNotifierService);
+      const orderId = await finishedOrder();
+      const created = await claim(client, orderId).expect(201);
+      const claimId = created.body.id as string;
+      const inOneDay = () => new Date(Date.now() + 86_400_000).toISOString();
+      const assign = (body: object) =>
+        http()
+          .patch(`/api/admin/claims/${claimId}/assignment`)
+          .set('Authorization', auth(admin))
+          .send(body)
+          .expect(200);
+      const expire = () =>
+        prisma.$executeRaw`UPDATE "claims" SET "due_at" = now() - interval '1 hour' WHERE "id" = ${claimId}::uuid`;
+      const notices = () =>
+        prisma.notification.count({
+          where: { userId: admin.id, type: 'RECLAMO_VENCIDO', resourceId: claimId },
+        });
+
+      // Vencido pero sin responsable: no hay a quien avisar.
+      await expire();
+      expect(await notifier.notifyOne(claimId)).toBe(false);
+
+      // Con responsable y en plazo: todavia no.
+      await assign({ priority: 'MEDIA', assignedToId: admin.id, dueAt: inOneDay() });
+      expect(await notifier.notifyOne(claimId)).toBe(false);
+
+      // Vence: un aviso, y solo uno aunque la tarea corra otra vez.
+      await expire();
+      expect(await notifier.notifyDue()).toBeGreaterThanOrEqual(1);
+      expect(await notifier.notifyOne(claimId)).toBe(false);
+      expect(await notices()).toBe(1);
+
+      // Nueva fecha limite: si vuelve a vencer, se avisa de nuevo.
+      await assign({ priority: 'MEDIA', assignedToId: admin.id, dueAt: inOneDay() });
+      await expire();
+      expect(await notifier.notifyOne(claimId)).toBe(true);
+      expect(await notices()).toBe(2);
     });
 
     it('el administrador revisa y registra la decision; ambas partes la ven', async () => {

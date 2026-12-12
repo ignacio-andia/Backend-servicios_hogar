@@ -520,6 +520,11 @@ export class ClaimsService {
           assignedToId,
           dueAt,
           ...(assigneeChanged ? { assignedAt: assignedToId ? now : null } : {}),
+          // RN-10: con otro responsable u otra fecha limite, el aviso de
+          // vencimiento vuelve a estar disponible.
+          ...(assigneeChanged || dueAt.getTime() !== claim.dueAt.getTime()
+            ? { overdueNotifiedAt: null }
+            : {}),
         },
       });
 

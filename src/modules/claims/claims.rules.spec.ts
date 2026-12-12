@@ -5,6 +5,7 @@ import {
   assignmentNotification,
   defaultDueAt,
   dueAtError,
+  overdueNotification,
   isOverdue,
   situationWhere,
   countByPriority,
@@ -52,6 +53,14 @@ describe('aviso al responsable (RN-9)', () => {
   it('avisa al nuevo responsable', () => {
     expect(assigneeToNotify(null, OTHER, ADMIN)).toBe(OTHER);
     expect(assigneeToNotify('anterior', OTHER, ADMIN)).toBe(OTHER);
+  });
+
+  it('arma el aviso de vencimiento con la prioridad y el reclamo (RN-10)', () => {
+    const notification = overdueNotification('claim-1', ClaimPriority.ALTA);
+    expect(notification.type).toBe('RECLAMO_VENCIDO');
+    expect(notification.title).toBe('Reclamo vencido');
+    expect(notification.message).toContain('prioridad alta');
+    expect(notification.resource).toEqual({ type: 'RECLAMO', id: 'claim-1' });
   });
 
   it('no avisa si queda sin responsable, no cambia o se lo asigna a si mismo', () => {

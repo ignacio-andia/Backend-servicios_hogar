@@ -80,6 +80,19 @@ const PRIORITY_LABELS: Readonly<Record<ClaimPriority, string>> = {
   BAJA: 'baja',
 };
 
+/** RN-10: aviso al responsable cuando su reclamo supera la fecha limite. Sin datos del cliente. */
+export function overdueNotification(
+  claimId: string,
+  priority: ClaimPriority,
+): NewNotification {
+  return {
+    type: NotificationType.RECLAMO_VENCIDO,
+    title: 'Reclamo vencido',
+    message: `Un reclamo a tu cargo, con prioridad ${PRIORITY_LABELS[priority]}, superó su fecha límite. Revísalo o ajusta su plazo en el panel de reclamos.`,
+    resource: { type: NotificationResourceType.RECLAMO, id: claimId },
+  };
+}
+
 /**
  * RN-9: a quien avisar al cambiar el responsable. Solo al NUEVO responsable,
  * y nunca a quien hizo la asignacion (asignarse a uno mismo no avisa).
