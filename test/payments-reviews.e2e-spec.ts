@@ -1444,6 +1444,14 @@ describe('Pagos, calificaciones, seguimiento, avisos y agenda (RF-29 a RF-33, RF
       ]) {
         expect(text).not.toContain(secret);
       }
+      // RF-12: indicación de perfil revisado, sin las palabras prohibidas.
+      expect(res.body.profile.review.title).toBe(
+        'Perfil revisado por el equipo',
+      );
+      expect(res.body.profile.review.detail).toContain('el equipo revisó');
+      expect(JSON.stringify(res.body.profile.review)).not.toMatch(
+        /certificad|garantiz/i,
+      );
       expect(res.body.profile).toMatchObject({
         workerId: worker2.id,
         firstName: 'worker2',

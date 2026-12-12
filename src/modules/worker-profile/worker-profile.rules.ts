@@ -139,6 +139,18 @@ export const STATUSES_REQUIRING_REASON: readonly WorkerProfileStatus[] = [
   WorkerProfileStatus.SUSPENDIDO,
 ];
 
+/**
+ * RF-12: indicacion del perfil publico. Describe los requisitos que se exigen
+ * al aprobar (pendingRequirementsFor), sin datos del trabajador ni de sus
+ * documentos. Si cambian esos requisitos, hay que actualizar este texto.
+ * PENDIENTE DE CONFIRMAR CON EL DOCENTE: la redaccion.
+ */
+export const PROFILE_REVIEW_INDICATION = {
+  title: 'Perfil revisado por el equipo',
+  detail:
+    'Antes de publicarlo, el equipo revisó este perfil. Para aprobarlo se exige teléfono de contacto, al menos una especialidad, zona de atención y horarios.',
+} as const;
+
 // Mensajes de CU-03 para quien aun no puede usar funciones de trabajador.
 export const NOT_APPROVED_MESSAGES: Readonly<
   Record<WorkerProfileStatus, string>
