@@ -18,6 +18,8 @@ export interface DeclarationView {
   userId: string;
   method: PaymentMethod;
   amount: string;
+  /** RF-41: tiene un comprobante adjunto (solo referencia, no prueba de pago). */
+  hasReference: boolean;
   createdAt: Date;
 }
 
@@ -116,6 +118,8 @@ export function toDeclarationView(declaration: {
   userId: string;
   method: PaymentMethod;
   amount: Prisma.Decimal;
+  /** La clave del archivo nunca sale en la vista: solo si existe. */
+  referenceFileKey: string | null;
   createdAt: Date;
 }): DeclarationView {
   return {
@@ -124,6 +128,7 @@ export function toDeclarationView(declaration: {
     userId: declaration.userId,
     method: declaration.method,
     amount: declaration.amount.toFixed(2),
+    hasReference: declaration.referenceFileKey !== null,
     createdAt: declaration.createdAt,
   };
 }
