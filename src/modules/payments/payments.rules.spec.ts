@@ -60,7 +60,7 @@ describe('computeAdvanceAmount (RN-02: 25% del monto acordado)', () => {
   });
 });
 
-describe('summarizeDeclarations (informativo, no es conciliacion)', () => {
+describe('summarizeDeclarations (comparacion y conciliacion, RF-42)', () => {
   const fact = (
     declaredBy: DeclarationFact['declaredBy'],
     amount: string,
@@ -71,6 +71,7 @@ describe('summarizeDeclarations (informativo, no es conciliacion)', () => {
     expect(summarizeDeclarations([])).toMatchObject({
       comparison: 'SIN_DECLARACIONES',
       difference: null,
+      reconciled: false,
     });
   });
 
@@ -78,20 +79,23 @@ describe('summarizeDeclarations (informativo, no es conciliacion)', () => {
     const soloCliente = summarizeDeclarations([fact('CLIENTE', '25')]);
     expect(soloCliente.comparison).toBe('SOLO_CLIENTE');
     expect(soloCliente.workerAmount).toBeNull();
+    expect(soloCliente.reconciled).toBe(false);
     const soloTrabajador = summarizeDeclarations([fact('TRABAJADOR', '25')]);
     expect(soloTrabajador.comparison).toBe('SOLO_TRABAJADOR');
     expect(soloTrabajador.clientAmount).toBeNull();
+    expect(soloTrabajador.reconciled).toBe(false);
   });
 
-  it('ambas con el mismo monto', () => {
+  it('ambas con el mismo monto: el pago queda conciliado', () => {
     const summary = summarizeDeclarations([
       fact('CLIENTE', '25.00'),
       fact('TRABAJADOR', '25', 'QR'),
     ]);
     expect(summary.comparison).toBe('MONTOS_COINCIDEN');
     expect(summary.difference?.isZero()).toBe(true);
-    // El metodo distinto se informa aparte; no cambia la comparacion de montos.
+    // El metodo distinto se informa aparte; no impide la conciliacion.
     expect(summary.methodsMatch).toBe(false);
+    expect(summary.reconciled).toBe(true);
   });
 
   it('montos distintos: informa la diferencia (trabajador - cliente)', () => {
@@ -101,6 +105,7 @@ describe('summarizeDeclarations (informativo, no es conciliacion)', () => {
     ]);
     expect(summary.comparison).toBe('MONTOS_DIFERENTES');
     expect(summary.difference?.toFixed(2)).toBe('-19.50');
+    expect(summary.reconciled).toBe(false);
   });
 
   it('no depende del orden de las declaraciones', () => {
