@@ -690,6 +690,10 @@ enum NotificationType {
   INASISTENCIA_MEDIDA
   RECLAMO_PRESENTADO
   RECLAMO_EN_REVISION
+    /// Para la parte del reclamo: el administrador pide mas informacion (RF-38).
+  RECLAMO_INFO_SOLICITADA
+  /// Para el administrador que pregunto: la parte respondio (RF-38).
+  RECLAMO_INFO_RESPONDIDA
   RECLAMO_RESUELTO
   /// Para el administrador al que se le asigna un reclamo (priorizacion).
   RECLAMO_ASIGNADO
@@ -899,6 +903,7 @@ model Claim {
   order      Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   assignedTo User?        @relation("ClaimAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   images     ClaimImage[]
+  infoRequests ClaimInfoRequest[]
 
   @@index([status, createdAt])
   @@index([status, dueAt])
@@ -925,6 +930,32 @@ model ClaimImage {
 
   @@unique([claimId, position])
   @@map("claim_images")
+}
+
+
+/// RF-38 (CU-38 paso 3): el administrador pide mas informacion a una de las
+/// partes del reclamo y esa parte responde una vez.
+model ClaimInfoRequest {
+  id         String          @id @default(uuid()) @db.Uuid
+  claimId    String          @map("claim_id") @db.Uuid
+  target     ClaimInfoTarget
+  question   String          @db.VarChar(1000)
+  /// Sin FK a users a proposito (como decidedById).
+  askedById  String          @map("asked_by_id") @db.Uuid
+  askedAt    DateTime        @default(now()) @map("asked_at") @db.Timestamptz(3)
+  answer     String?         @db.VarChar(2000)
+  answeredAt DateTime?       @map("answered_at") @db.Timestamptz(3)
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Restrict)
+
+  @@index([claimId, askedAt])
+  @@map("claim_info_requests")
+}
+
+/// RF-38: a quien se le pide la informacion.
+enum ClaimInfoTarget {
+  CLIENTE
+  TRABAJADOR
 }
 
 // ---------------------------------------------------------------------------

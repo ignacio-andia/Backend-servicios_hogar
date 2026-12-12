@@ -31,6 +31,7 @@ export async function deleteOrderData(
     await tx.serviceReceipt.deleteMany({ where: byOrder });
     await tx.review.deleteMany({ where: byOrder });
     await tx.claimImage.deleteMany({ where: { claim: byOrder } });
+    await tx.claimInfoRequest.deleteMany({ where: { claim: byOrder } });
     await tx.claim.deleteMany({ where: byOrder });
     await tx.noShowReport.deleteMany({ where: byOrder });
     // CU-27 A1: las rondas del adicional (solo insercion) van antes que el.

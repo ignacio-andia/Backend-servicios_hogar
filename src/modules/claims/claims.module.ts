@@ -16,6 +16,8 @@ import {
   ClaimsConfig,
 } from './claims.config.js';
 import { ClaimsController } from './claims.controller.js';
+import { ClaimInfoRequestsController } from './claim-info-requests.controller.js';
+import { ClaimInfoRequestsService } from './claim-info-requests.service.js';
 import { ClaimsService } from './claims.service.js';
 
 /**
@@ -46,8 +48,9 @@ import { ClaimsService } from './claims.service.js';
       }),
     }),
   ],
-  controllers: [ClaimsController],
+  controllers: [ClaimsController, ClaimInfoRequestsController],
   providers: [
+    ClaimInfoRequestsService,
     ClaimsConfig,
     ClaimsService,
     ClaimImagesService,

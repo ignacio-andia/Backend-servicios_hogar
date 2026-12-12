@@ -612,6 +612,65 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       await get(worker, url).expect(404);
     });
 
+    it('el administrador pide mas informacion y cada parte responde la suya (RF-38)', async () => {
+      const orderId = await finishedOrder();
+      const created = await claim(client, orderId).expect(201);
+      const claimId = created.body.id as string;
+      const adminUrl = `/admin/claims/${claimId}/info-requests`;
+      const partyUrl = `/orders/${orderId}/claim/info-requests`;
+      const ids = (body: { id: string }[]) => body.map((r) => r.id);
+
+      await post(client, adminUrl, { target: 'CLIENTE', question: 'x' }).expect(403);
+      await post(admin, adminUrl, { target: 'OTRO', question: 'x' }).expect(400);
+      await post(admin, adminUrl, { target: 'CLIENTE', question: '  ' }).expect(400);
+      const toClient = await post(admin, adminUrl, {
+        target: 'CLIENTE',
+        question: 'Tiene fotos del arreglo?',
+      }).expect(201);
+      const toWorker = await post(admin, adminUrl, {
+        target: 'TRABAJADOR',
+        question: 'Que materiales uso?',
+      }).expect(201);
+      expect(toClient.body).toMatchObject({ target: 'CLIENTE', answer: null });
+
+      // Cada parte ve solo lo suyo; un tercero, 404.
+      expect(ids((await get(client, partyUrl).expect(200)).body)).toEqual([toClient.body.id]);
+      expect(ids((await get(worker, partyUrl).expect(200)).body)).toEqual([toWorker.body.id]);
+      await get(client2, partyUrl).expect(404);
+
+      // Solo responde a quien se pregunto, una vez.
+      await post(worker, `${partyUrl}/${toClient.body.id}/answer`, { answer: 'x' }).expect(404);
+      const answered = await post(client, `${partyUrl}/${toClient.body.id}/answer`, {
+        answer: 'Si, las tengo',
+      }).expect(200);
+      expect(answered.body.answer).toBe('Si, las tengo');
+      await post(client, `${partyUrl}/${toClient.body.id}/answer`, { answer: 'otra' }).expect(409);
+
+      expect(
+        await prisma.notification.count({
+          where: { userId: client.id, type: 'RECLAMO_INFO_SOLICITADA', resourceId: orderId },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.notification.count({
+          where: { userId: admin.id, type: 'RECLAMO_INFO_RESPONDIDA', resourceId: claimId },
+        }),
+      ).toBe(1);
+      const all = await get(admin, adminUrl).expect(200);
+      expect(all.body.map((r: { answer: string | null }) => r.answer)).toEqual([
+        'Si, las tengo',
+        null,
+      ]);
+
+      // Resuelto: ya no admite preguntas ni respuestas.
+      await post(admin, `/admin/claims/${claimId}/decision`, {
+        decision: 'Se repara',
+        justification: 'Con la informacion recibida',
+      }).expect(200);
+      await post(admin, adminUrl, { target: 'CLIENTE', question: 'otra' }).expect(409);
+      await post(worker, `${partyUrl}/${toWorker.body.id}/answer`, { answer: 'tarde' }).expect(409);
+    });
+
     it('rechaza el reclamo despues del plazo y el pedido sigue TERMINADO', async () => {
       const orderId = await finishedOrder();
       await expireDeadline(orderId);
