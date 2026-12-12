@@ -233,6 +233,11 @@ model WorkerProfile {
   submittedAt       DateTime?           @map("submitted_at") @db.Timestamptz(3)
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// RF-11: foto del perfil publico (WebP sin metadatos) en el almacenamiento
+  /// privado. Las tres columnas van juntas: todas null o todas con valor.
+  photoKey          String?             @map("photo_key") @db.VarChar(255)
+  photoSizeBytes    Int?                @map("photo_size_bytes")
+  photoUpdatedAt    DateTime?           @map("photo_updated_at") @db.Timestamptz(3)
 
   user               User                         @relation(fields: [userId], references: [id], onDelete: Restrict)
   zone               Zone                         @relation(fields: [zoneId], references: [id], onDelete: Restrict)

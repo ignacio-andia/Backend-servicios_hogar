@@ -59,7 +59,7 @@ resultados responde un aviso que no promete disponibilidad.
 | `POST /orders/:orderId/reviews`               | cliente dueño o trabajador asignado | 201 `ReviewView`; body `{ rating: 1..5, comment? }`                                        |
 | `GET /orders/:orderId/reviews/mine`           | participante                        | `{ canReview, reason, alreadyReviewed, review }` (CU-45: «si no, muestra el motivo»)       |
 | `GET /reviews/received?page&limit`            | sesión                              | calificaciones recibidas visibles                                                          |
-| `GET /workers/:workerId/public-profile`       | **público**                         | perfil público, promedio y opiniones recientes                                             |
+| `GET /workers/:workerId/public-profile`       | **público**                         | perfil público (con horarios activos y fecha de la foto, RF-11), promedio y opiniones recientes |
 | `GET /workers/:workerId/reviews?page&limit`   | **público**                         | opiniones visibles paginadas (`limit` ≤ 50)                                                |
 | `GET /admin/reviews?page&limit&pendingReview` | administrador                       | todas, con autor, calificado y moderación; `pendingReview=true`: solo marcadas sin revisar |
 | `PATCH /admin/reviews/:reviewId/hide`         | administrador                       | oculta (idempotente); si estaba marcada, la marca queda revisada                           |

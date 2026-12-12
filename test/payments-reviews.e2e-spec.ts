@@ -1202,7 +1202,16 @@ describe('Pagos, calificaciones, seguimiento, avisos y agenda (RF-29 a RF-33, RF
         workerId: worker2.id,
         firstName: 'worker2',
         yearsOfExperience: 5,
+        // RF-11 (CU-11 paso 3): horarios de atención activos, sin ids internos.
+        schedules: [
+          { dayOfWeek: 'LUNES', startTime: '08:00', endTime: '18:00' },
+        ],
       });
+      expect(Object.keys(res.body.profile.schedules[0]).sort()).toEqual([
+        'dayOfWeek',
+        'endTime',
+        'startTime',
+      ]);
 
       const page = await http()
         .get(`/api/workers/${worker2.id}/reviews?limit=1&page=2`)

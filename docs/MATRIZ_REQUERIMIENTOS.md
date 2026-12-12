@@ -15,8 +15,8 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 
 | Estado                       | RF (56) | RNF (10) |
 | ---------------------------- | ------- | -------- |
-| IMPLEMENTADO Y VERIFICADO    | 37      | 3        |
-| IMPLEMENTADO PARCIALMENTE    | 17      | 3        |
+| IMPLEMENTADO Y VERIFICADO    | 38      | 3        |
+| IMPLEMENTADO PARCIALMENTE    | 16      | 3        |
 | PENDIENTE                    | 2       | 0        |
 | NO APLICA / FUERA DE ALCANCE | 0       | 4        |
 
@@ -34,7 +34,7 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 | RF-08 | Estados del perfil                               | IMPLEMENTADO Y VERIFICADO | `worker-profile/worker-profile.service.ts`                                                         | `t/worker-profile.e2e`                                                | —                                                                                                         |
 | RF-09 | Ocultar perfiles no aprobados                    | IMPLEMENTADO Y VERIFICADO | `worker-profile/worker-profile.service.ts`, `orders/order-visibility.service.ts`                   | `t/orders.e2e`, `t/hardening.e2e`                                     | —                                                                                                         |
 | RF-10 | Revisión y decisión sobre el perfil              | IMPLEMENTADO Y VERIFICADO | `worker-profile/worker-profile.service.ts`, `worker-profile/worker-documents.service.ts`           | `t/worker-profile.e2e`                                                | —                                                                                                         |
-| RF-11 | Perfil público                                   | IMPLEMENTADO PARCIALMENTE | `reviews/reviews.service.ts`, `worker-profile/worker-profile.service.ts`                           | `t/payments-reviews.e2e`                                              | Sin foto ni horarios en el perfil público (CU-11); los horarios salen en la búsqueda.                     |
+| RF-11 | Perfil público                                   | IMPLEMENTADO Y VERIFICADO | `reviews/reviews.service.ts`, `worker-profile/worker-profile.service.ts`, `worker-profile/worker-photo.service.ts` | `t/payments-reviews.e2e`, `t/worker-photo.e2e` | Foto (WebP cuadrado sin metadatos) y horarios de atención activos en el perfil público (CU-11 paso 3). |
 | RF-12 | Indicación de perfil revisado                    | PENDIENTE                 | —                                                                                                  | —                                                                     | Falta el texto de lo revisado (docente).                                                                  |
 | RF-13 | Zona fija y cambio por solicitud                 | IMPLEMENTADO Y VERIFICADO | `worker-profile/zone-change-requests.service.ts`, `worker-profile/worker-profile.service.ts`       | `t/zone-change-requests.e2e`, `t/rf13-zone-change.e2e`                | Pendiente del docente: si aprobar devuelve el perfil a revisión.                                          |
 | RF-14 | Creación de un pedido                            | IMPLEMENTADO Y VERIFICADO | `orders/orders.service.ts`                                                                         | `t/orders.e2e`                                                        | —                                                                                                         |
