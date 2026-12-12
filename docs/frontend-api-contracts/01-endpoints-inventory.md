@@ -3,7 +3,7 @@
 Solo se listan endpoints que **existen en el código**. Lo que no aparece aquí no existe: ver [09](09-gaps-and-pending-contracts.md).
 
 - Base: `http://localhost:3000/api`. Todas las rutas siguientes incluyen el prefijo `/api`.
-- Total: **134 endpoints**, las mismas rutas que declaran los controllers. Los números siguen el orden en que se documentaron. Detalle: #82 a #116 y #120 en [10](10-sprint1-endpoints.md); #117 a #119 y #122 en [11](11-worker-recommendations.md); #123 y #124 en el README del módulo de reclamos; #126 a #129 en [12](12-negotiation.md); #121 y #125 en esta página; #130 a #133 (foto del perfil, RF-11) y #134 (cierre de sesión, RF-01) en esta página.
+- Total: **135 endpoints**, las mismas rutas que declaran los controllers. Los números siguen el orden en que se documentaron. Detalle: #82 a #116 y #120 en [10](10-sprint1-endpoints.md); #117 a #119 y #122 en [11](11-worker-recommendations.md); #123 y #124 en el README del módulo de reclamos; #126 a #129 en [12](12-negotiation.md); #121 y #125 en esta página; #130 a #133 (foto del perfil, RF-11) y #134 (cierre de sesión, RF-01) en esta página; #135 (comprobante de pago, RF-41) en [10](10-sprint1-endpoints.md).
 
 | Módulo                | Endpoints |
 | --------------------- | --------- |
@@ -17,7 +17,7 @@ Solo se listan endpoints que **existen en el código**. Lo que no aparece aquí 
 | NotificationsModule   | 4         |
 | ServiceWorkflowModule | 12        |
 | ClaimsModule          | 9         |
-| PaymentsModule        | 5         |
+| PaymentsModule        | 6         |
 | ReviewsModule         | 9         |
 | AgendaModule          | 2         |
 | TimelineModule        | 1         |
@@ -255,6 +255,7 @@ La priorización de reclamos (prioridad, responsable y fecha límite) agrega a #
 | 101 | POST   | `/api/orders/:orderId/payments/:concept/declarations` | ✅     | [10](10-sprint1-endpoints.md) |
 | 102 | GET    | `/api/admin/payments/differences`                     | ✅     | [10](10-sprint1-endpoints.md) |
 | 116 | GET    | `/api/orders/:orderId/cancellation-summary`           | ✅     | [10](10-sprint1-endpoints.md) |
+| 135 | GET    | `/api/orders/:orderId/payments/declarations/:declarationId/reference` | ✅ | [10](10-sprint1-endpoints.md) |
 
 ## ReviewsModule
 

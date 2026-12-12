@@ -132,12 +132,22 @@ La plataforma **no procesa dinero**: solo registra declaraciones de las partes.
 | 101 | POST   | `/api/orders/:orderId/payments/:concept/declarations` | cliente dueño o trabajador asignado                  | `DeclarePaymentDto`                        | `DeclarationResult`                | 201   |
 | 102 | GET    | `/api/admin/payments/differences`                     | `ADMINISTRADOR`                                      | query `page?` (1), `limit?` (20, máx. 100) | `Paginated<PaymentDifferenceView>` | 200   |
 | 116 | GET    | `/api/orders/:orderId/cancellation-summary`           | igual que #99                                        | —                                          | `CancellationSummaryView`          | 200   |
+| 135 | GET    | `/api/orders/:orderId/payments/declarations/:declarationId/reference` | igual que #99 | —                                | comprobante `image/webp`           | 200   |
 
 `:concept` = `VISITA`, `ANTICIPO` o `SALDO` (otro valor: 400).
 
 `DeclarePaymentDto`: `amount` (texto o número, mayor que 0, hasta 8 enteros y 2
 decimales) y `method` (`EFECTIVO` o `QR`), ambos obligatorios. La parte (cliente
 o trabajador) sale del token y del pedido.
+
+**Comprobante (RF-41).** #101 acepta también `multipart/form-data` con los mismos
+campos y un archivo opcional en `reference` (JPG, PNG o WebP, hasta
+`ORDER_IMAGE_MAX_MB`). Se guarda como WebP sin metadatos, **solo como
+referencia, no como prueba de pago**; la declaración devuelve `hasReference:
+true` y el archivo se abre con #135 (mismo acceso que #99; 404 si la declaración
+no tiene comprobante o es de otro pedido). No se cambia ni se borra. Errores del
+archivo: 400 formato o imagen dañada, 413 demasiado grande; en ese caso no se
+registra la declaración.
 
 ### Reglas de #101
 
@@ -167,7 +177,7 @@ declaración no se edita ni se repite."`.
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PaymentsOverview`      | `orderId`, `orderStatus`, `notice`, `agreement: { baseAmount, acceptedAdditional, totalAmount } \| null`, `advanceTransition: "ACTIVA"`, `payments: PaymentView[]`, `balance: BalanceView`                       |
 | `PaymentView`           | `concept`, `paymentId \| null`, `expectedAmount \| null` (null en el saldo), `requiredConfirmation: "TRABAJADOR"`, `declarations: DeclarationView[]`, `comparison`, `difference \| null`, `methodsMatch \| null`, `reconciled`, `reconciledAt \| null` |
-| `DeclarationView`       | `id`, `declaredBy`, `userId`, `method`, `amount`, `createdAt`                                                                                                                                                    |
+| `DeclarationView`       | `id`, `declaredBy`, `userId`, `method`, `amount`, `hasReference`, `createdAt`                                                                                                                                                    |
 | `BalanceView`           | `status: "CALCULADO" \| "PENDIENTE_INTEGRACION" \| "NO_APLICA"`, `amount \| null`, `advanceAmount \| null`, `additionalBudgetsTotal \| null`, `note`. Ver «Saldo según el estado del pedido»                     |
 | `DeclarationResult`     | `notice`, `payment: PaymentView`, `orderTransition: "ANTICIPO_REGISTRADO" \| "NO_APLICA"`                                                                                                                        |
 | `ReceiptsView`          | `orderId`, `notice`, `referenceNotice`, `service: { clientId, workerId, agreedAmount, issuedAt } \| null`, `payments: { concept, paymentId, declaration }[]`                                                     |

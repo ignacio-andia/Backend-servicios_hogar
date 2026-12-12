@@ -25,6 +25,10 @@
 
 Una sola foto por perfil, con `file` en `multipart/form-data` (#131). Se aceptan JPEG, PNG o WebP detectados por el contenido con `sharp`, con el mismo tope que los documentos (`WORKER_DOCUMENT_MAX_MB`, 413 si se supera). Se reorienta según EXIF, se recorta un **cuadrado de 400 px** al centro y se guarda como WebP sRGB sin EXIF, GPS, XMP ni ICC; solo se guarda esa versión. Reemplazar o quitar (#132) borra la anterior por la cola compartida (`pending_file_deletions`). Se cambia en cualquier estado del perfil: no es parte de la verificación. La propia se ve con #130; la pública con #133, solo si el perfil público existe (aprobado y cuenta activa). En Angular, la pública se muestra con `<img src="/api/workers/:workerId/photo?v=photoUpdatedAt">`: no necesita token.
 
+## Comprobantes de pago (RF-41)
+
+Opcionales, uno por declaración: se envían con la declaración (#101) en `multipart/form-data`, campo `reference`, junto con `amount` y `method`. Se procesan como las fotos de pedidos (JPEG, PNG o WebP por el contenido; WebP sin EXIF ni GPS; peso máximo `ORDER_IMAGE_MAX_MB`, 413 si se supera) y se guardan **solo como referencia, no como prueba de pago**. La declaración es de solo inserción: el comprobante no se reemplaza ni se borra. Si la declaración no se registra (400, 404, 409 o confirmación repetida), el archivo se descarta. Se abre con #135 (`image/webp`, `inline`, `private, no-store`), con el mismo acceso que las constancias.
+
 ## Fotos de reclamos
 
 Se suben con el reclamo (#92, campo `images`, opcionales por defecto: `CLAIM_MIN_IMAGES` 0 y `CLAIM_MAX_IMAGES` 20) y se procesan como las fotos de pedidos (WebP sin metadatos, peso máximo `ORDER_IMAGE_MAX_MB`). No se reemplazan ni se borran. Se descargan con #94.
