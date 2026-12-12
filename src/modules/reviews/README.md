@@ -1,6 +1,10 @@
 # ReviewsModule (Persona B)
 
 Calificaciones mutuas (RF-44, RF-45) y perfil público del trabajador (RF-46).
+**Inasistencias (RF-36 criterio 2):** el perfil público y la búsqueda devuelven,
+dentro de `rating`, `confirmedNoShows`: las inasistencias que el administrador
+confirmó (advertencia o suspensión). Las desestimadas o sin revisar no cuentan,
+y el promedio de estrellas no cambia: sigue siendo la opinión de los clientes.
 Rutas bajo el prefijo global `/api`.
 
 ## Modelo (`reviews`)
