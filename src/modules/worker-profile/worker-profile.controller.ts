@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -41,6 +42,12 @@ import type {
 } from './worker-documents.service.js';
 import { WorkerDocumentsService } from './worker-documents.service.js';
 import type {
+  PhotoDownload,
+  UploadedPhotoFile,
+  WorkerPhotoView,
+} from './worker-photo.service.js';
+import { WorkerPhotoService } from './worker-photo.service.js';
+import type {
   AdminWorkerProfileView,
   AffectedProfile,
   PaginatedAdminWorkerProfiles,
@@ -67,6 +74,7 @@ export class WorkerProfileController {
     private readonly profiles: WorkerProfileService,
     private readonly documents: WorkerDocumentsService,
     private readonly zoneRequests: ZoneChangeRequestsService,
+    private readonly photos: WorkerPhotoService,
   ) {}
 
   // RF-06: crear el perfil propio (queda en BORRADOR hasta enviarlo). Una
@@ -181,6 +189,34 @@ export class WorkerProfileController {
       await this.documents.openOwn(user.id, documentId),
       'attachment',
     );
+  }
+
+  // RF-11: foto del perfil publico. Se cambia en cualquier estado del perfil
+  // (no es parte de la verificacion) y se guarda como WebP sin metadatos.
+  @Get('me/photo')
+  @Auth(RoleName.TRABAJADOR)
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async getOwnPhoto(@CurrentUser() user: PublicUser): Promise<StreamableFile> {
+    return photoStream(await this.photos.openOwn(user.id));
+  }
+
+  @Put('me/photo')
+  @Auth(RoleName.TRABAJADOR)
+  @UseInterceptors(FileInterceptor('file'))
+  @UseFilters(DocumentTooLargeFilter)
+  replacePhoto(
+    @CurrentUser() user: PublicUser,
+    @UploadedFile() file: UploadedPhotoFile | undefined,
+  ): Promise<WorkerPhotoView> {
+    return this.photos.replaceOwn(user.id, file);
+  }
+
+  @Delete('me/photo')
+  @Auth(RoleName.TRABAJADOR)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removePhoto(@CurrentUser() user: PublicUser): Promise<void> {
+    return this.photos.removeOwn(user.id);
   }
 
   // RF-13: la zona es fija; los cambios se piden y los decide un administrador.
@@ -373,4 +409,13 @@ function contentDisposition(
 ): string {
   const ascii = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   return `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
+/** Foto de perfil (RF-11): siempre WebP, mostrada en linea. */
+export function photoStream(file: PhotoDownload): StreamableFile {
+  return new StreamableFile(file.stream, {
+    type: file.mimeType,
+    length: file.sizeBytes,
+    disposition: 'inline',
+  });
 }
