@@ -28,6 +28,7 @@ import { PublicUser, UsersService } from '../users/users.service.js';
 import { WorkerActiveWorkRegistry } from './active-work.registry.js';
 import { WorkerProfileStatusRegistry } from './profile-status.registry.js';
 import {
+  accountSearchWhere,
   AdminWorkerProfileView,
   WorkerProfileService,
 } from './worker-profile.service.js';
@@ -1873,6 +1874,37 @@ describe('WorkerProfileService', () => {
       expect(JSON.stringify(result)).not.toContain('passwordHash');
     });
 
+    it('RF-47: busca cada palabra en el nombre, el apellido o el correo', async () => {
+      prisma.workerProfile.findMany.mockResolvedValue([]);
+
+      await service.listForAdmin(ADMIN_ID, {
+        search: 'Ana  perez',
+        page: 1,
+        limit: 20,
+      });
+
+      const wordFilter = (word: string) => ({
+        OR: [
+          { firstName: { contains: word, mode: 'insensitive' } },
+          { lastName: { contains: word, mode: 'insensitive' } },
+          { email: { contains: word, mode: 'insensitive' } },
+        ],
+      });
+      expect(prisma.workerProfile.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: { not: ADMIN_ID },
+            user: { AND: [wordFilter('Ana'), wordFilter('perez')] },
+          },
+        }),
+      );
+    });
+
+    it('RF-47: una búsqueda vacía no filtra por la cuenta', () => {
+      expect(accountSearchWhere(undefined)).toEqual({});
+      expect(accountSearchWhere('   ')).toEqual({});
+    });
+
     it('solo un administrador activo puede listar', async () => {
       await expect(
         service.listForAdmin(USER_ID, { page: 1, limit: 20 }),
@@ -1940,6 +1972,8 @@ describe('WorkerProfileService', () => {
         ],
         // OBSERVADO no tiene decisiones administrativas (el trabajador reenvia).
         allowedDecisions: [],
+        // Sin modulos que informen su conteo (prueba unitaria): null.
+        activeWork: null,
       });
     });
 

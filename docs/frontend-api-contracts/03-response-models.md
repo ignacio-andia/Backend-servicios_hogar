@@ -438,6 +438,7 @@ Orden: `submittedAt` ascendente (los nunca enviados al final) y luego `createdAt
 | `statusReason`     | string                                      | **sí**   | Motivo **privado** del cambio más reciente al estado vigente                                                                                                    |
 | `history`          | `AdminStatusHistoryEntry[]`                 | no       | Más reciente primero                                                                                                                                            |
 | `allowedDecisions` | `WorkerProfileStatus[]`                     | no       | Calculado con `ADMIN_TRANSITIONS`: `PENDIENTE` → `[APROBADO, OBSERVADO, RECHAZADO]`; `APROBADO` → `[SUSPENDIDO]`; `SUSPENDIDO` → `[APROBADO]`; los demás → `[]` |
+| `activeWork` | `{ orders: number; offers: number } \| null` | no | RF-47 A1: pedidos asignados activos (`orders`) y ofertas vigentes (`offers`) del trabajador, para verlos antes de suspenderlo. Solo informativo; `null` si algún módulo no informa su conteo |
 
 `AdminStatusHistoryEntry` = `StatusHistoryEntry` (ver arriba) más `changedByUser: { id, firstName, lastName }`, que muestra quién hizo el cambio. Esa identidad solo la ve el administrador; el trabajador solo ve `changedBy`.
 

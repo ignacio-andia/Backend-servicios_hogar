@@ -293,6 +293,8 @@ export interface AdminWorkerProfileView {
   statusReason: string | null;
   history: AdminStatusHistoryEntry[];
   allowedDecisions: WorkerProfileStatus[];
+  /** RF-47 A1: pedidos asignados activos y ofertas vigentes; null si no se pudo contar. */
+  activeWork: { orders: number; offers: number } | null;
 }
 // Solo administradores: PATCH /worker-profile/admin/profiles/:profileId/status
 export type AdminProfileDecision =

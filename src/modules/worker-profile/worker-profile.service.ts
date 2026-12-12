@@ -30,7 +30,10 @@ import { ReassignRejectedProfileZoneDto } from './dto/reassign-rejected-profile-
 import { UpdateSchedulesDto } from './dto/update-schedules.dto.js';
 import { UpdateSpecialtiesDto } from './dto/update-specialties.dto.js';
 import { UpdateWorkerProfileDto } from './dto/update-worker-profile.dto.js';
-import { WorkerActiveWorkRegistry } from './active-work.registry.js';
+import {
+  ActiveWorkKind,
+  WorkerActiveWorkRegistry,
+} from './active-work.registry.js';
 import { WorkerProfileStatusRegistry } from './profile-status.registry.js';
 import {
   isWithinSchedules,
@@ -259,6 +262,12 @@ export interface AdminWorkerProfileView {
   history: AdminStatusHistoryEntry[];
   /** Estados a los que puede pasar ahora (ADMIN_TRANSITIONS). */
   allowedDecisions: WorkerProfileStatus[];
+  /**
+   * RF-47 A1: trabajo en curso del trabajador, para que el administrador lo
+   * vea antes de suspenderlo. `orders`: pedidos asignados activos; `offers`:
+   * ofertas vigentes. Null si algun modulo no informa su conteo.
+   */
+  activeWork: { orders: number; offers: number } | null;
 }
 
 export interface ApprovedWorker {
@@ -1225,6 +1234,7 @@ export class WorkerProfileService {
    * Listado paginado de perfiles para revisar. Excluye el perfil del propio
    * administrador: no puede revisar su propio perfil (v1.0 §5). Orden de
    * cola: primero los enviados hace mas tiempo; los nunca enviados al final.
+   * RF-47: tambien busca por nombre, apellido o correo de la cuenta.
    */
   async listForAdmin(
     adminId: string,
@@ -1232,6 +1242,7 @@ export class WorkerProfileService {
       status,
       zoneId,
       categoryId,
+      search,
       page,
       limit,
     }: ListAdminWorkerProfilesQueryDto,
@@ -1242,6 +1253,7 @@ export class WorkerProfileService {
       ...(status ? { status } : {}),
       ...(zoneId ? { zoneId } : {}),
       ...(categoryId ? { specialties: { some: { categoryId } } } : {}),
+      ...accountSearchWhere(search),
     };
     const [profiles, total] = await this.prisma.$transaction([
       this.prisma.workerProfile.findMany({
@@ -1313,7 +1325,7 @@ export class WorkerProfileService {
         'No puede revisar ni decidir sobre su propio perfil de trabajador',
       );
     }
-    const [account, history] = await Promise.all([
+    const [account, history, work] = await Promise.all([
       this.users.findById(record.userId),
       this.prisma.workerProfileStatusHistory.findMany({
         where: { profileId },
@@ -1322,6 +1334,13 @@ export class WorkerProfileService {
           changedBy: { select: { id: true, firstName: true, lastName: true } },
         },
       }),
+      // Solo informativo (sin bloqueo): la suspension vuelve a decidir con
+      // sus propios bloqueos.
+      this.activeWork.check(
+        record.userId,
+        [ActiveWorkKind.PEDIDOS, ActiveWorkKind.OFERTAS],
+        this.prisma,
+      ),
     ]);
     return {
       profile: await this.buildView(record, account),
@@ -1347,6 +1366,12 @@ export class WorkerProfileService {
         changedByUser: entry.changedBy,
       })),
       allowedDecisions: [...(ADMIN_TRANSITIONS[record.status] ?? [])],
+      activeWork: work.verifiable
+        ? {
+            orders: work.counts[ActiveWorkKind.PEDIDOS],
+            offers: work.counts[ActiveWorkKind.OFERTAS],
+          }
+        : null,
     };
   }
 
@@ -1605,4 +1630,29 @@ function toApprovedWorker(profile: ProfileRecord): ApprovedWorker {
 
 function duplicateProfile(): ConflictException {
   return new ConflictException('Esta cuenta ya tiene un perfil de trabajador');
+}
+
+/**
+ * RF-47: cada palabra de la busqueda debe aparecer en el nombre, el apellido
+ * o el correo de la cuenta (sin distinguir mayusculas), igual que el listado
+ * de usuarios. Sin palabras no filtra.
+ */
+export function accountSearchWhere(
+  search: string | undefined,
+): Prisma.WorkerProfileWhereInput {
+  const words = (search ?? '').split(/\s+/).filter((word) => word !== '');
+  if (words.length === 0) {
+    return {};
+  }
+  return {
+    user: {
+      AND: words.map((word) => ({
+        OR: [
+          { firstName: { contains: word, mode: 'insensitive' as const } },
+          { lastName: { contains: word, mode: 'insensitive' as const } },
+          { email: { contains: word, mode: 'insensitive' as const } },
+        ],
+      })),
+    },
+  };
 }

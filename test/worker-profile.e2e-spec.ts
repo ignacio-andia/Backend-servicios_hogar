@@ -1527,8 +1527,43 @@ describe('WorkerProfileModule (e2e)', () => {
         expect(page.body.meta.totalPages).toBe(page.body.meta.total);
       });
 
+      it('RF-47: busca por nombre, apellido o correo, palabra por palabra', async () => {
+        const target = await newCandidate(`Buscado${RUN_ID}`);
+        const other = await newCandidate(`Otro${RUN_ID}`);
+
+        const byName = await list({
+          search: `buscado${RUN_ID}`,
+          limit: '100',
+        }).expect(200);
+        expect(ids(byName.body)).toEqual([target.profileId]);
+
+        const byNameAndLastName = await list({
+          search: `  e2e   BUSCADO${RUN_ID} `,
+          limit: '100',
+        }).expect(200);
+        expect(ids(byNameAndLastName.body)).toEqual([target.profileId]);
+
+        const byEmail = await list({
+          search: `verif-otro${RUN_ID}`,
+          limit: '100',
+        }).expect(200);
+        expect(ids(byEmail.body)).toEqual([other.profileId]);
+
+        const combined = await list({
+          search: `buscado${RUN_ID}`,
+          status: WorkerProfileStatus.APROBADO,
+          limit: '100',
+        }).expect(200);
+        expect(ids(combined.body)).toEqual([]);
+
+        const none = await list({ search: `nadie${RUN_ID}` }).expect(200);
+        expect(none.body.data).toEqual([]);
+        expect(none.body.meta.total).toBe(0);
+      });
+
       it.each([
         ['un estado desconocido', { status: 'CUALQUIERA' }],
+        ['una búsqueda de más de 100 caracteres', { search: 'a'.repeat(101) }],
         ['un límite mayor a 100', { limit: '101' }],
         ['una zona que no es UUID', { zoneId: 'x' }],
         ['un filtro no permitido', { userId: randomUUID() }],
@@ -1548,6 +1583,8 @@ describe('WorkerProfileModule (e2e)', () => {
       it('el detalle trae cuenta, motivo vigente, historial y decisiones posibles', async () => {
         const pending = await newCandidate('detalle-pendiente');
         const fresh = await detail(pending.profileId).expect(200);
+        // RF-47 A1: trabajo en curso visible antes de suspender.
+        expect(fresh.body.activeWork).toEqual({ orders: 0, offers: 0 });
         expect(fresh.body).toMatchObject({
           profile: {
             id: pending.profileId,
