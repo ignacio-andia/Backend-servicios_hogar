@@ -1009,20 +1009,22 @@ model Payment {
 /// cliente). Solo insercion (trigger). Cada parte declara una sola vez por pago
 /// y las dos declaraciones son afirmaciones independientes.
 model PaymentDeclaration {
-  id               String          @id @default(uuid()) @db.Uuid
-  paymentId        String          @map("payment_id") @db.Uuid
-  declaredBy       PaymentDeclarer @map("declared_by")
-  userId           String          @map("user_id") @db.Uuid
-  method           PaymentMethod
-  amount           Decimal         @db.Decimal(10, 2)
-  /// Referencia opcional (por ejemplo, comprobante de QR): NO es prueba de pago.
-  referenceFileKey String?         @map("reference_file_key") @db.VarChar(255)
-  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                 String          @id @default(uuid()) @db.Uuid
+  paymentId          String          @map("payment_id") @db.Uuid
+  declaredBy         PaymentDeclarer @map("declared_by")
+  userId             String          @map("user_id") @db.Uuid
+  method             PaymentMethod
+  amount             Decimal         @db.Decimal(10, 2)
+  /// Comprobante adjunto (RF-41): solo una referencia, NO es prueba de pago.
+  /// WebP sin metadatos en el almacenamiento privado; se guarda al declarar.
+  referenceFileKey   String?         @map("reference_file_key") @db.VarChar(255)
+  referenceSizeBytes Int?            @map("reference_size_bytes")
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   user    User    @relation("PaymentDeclarationUser", fields: [userId], references: [id], onDelete: Restrict)
 
-  // CHECK en la migracion: amount > 0.
+  // CHECK en la migracion: amount > 0; las dos columnas del comprobante van juntas.
   @@unique([paymentId, declaredBy])
   @@index([userId])
   @@map("payment_declarations")

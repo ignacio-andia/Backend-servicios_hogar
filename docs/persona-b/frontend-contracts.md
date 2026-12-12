@@ -46,6 +46,7 @@ interface DeclarationView {
   userId: string;
   method: PaymentMethod;
   amount: string;
+  hasReference: boolean; // RF-41: comprobante adjunto (solo referencia)
   createdAt: string;
 }
 interface PaymentView {
@@ -105,8 +106,9 @@ interface ReceiptsView {
 | Llamada                                                | Detalle                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /orders/:orderId/payments`                        | `PaymentsOverview`. Mostrar el `notice`; **no existe botón para pagar a la plataforma**.                                                                                                                                                                             |
-| `POST /orders/:orderId/payments/:concept/declarations` | body `{ amount: string, method: PaymentMethod }` → 201 `DeclarationResult`. Cliente: «Ya pagué». Trabajador: «Confirmo que me pagaron» (anticipo y saldo). **La visita la confirma el trabajador con `POST /orders/:id/visit/payment-confirmation` (ya existente).** |
-| `GET /orders/:orderId/receipts`                        | `ReceiptsView`. El comprobante es solo referencia: mostrar `referenceNotice`.                                                                                                                                                                                        |
+| `POST /orders/:orderId/payments/:concept/declarations` | body `{ amount: string, method: PaymentMethod }` (JSON, o `multipart/form-data` con el comprobante opcional en `reference`) → 201 `DeclarationResult`. Cliente: «Ya pagué». Trabajador: «Confirmo que me pagaron» (anticipo y saldo). **La visita la confirma el trabajador con `POST /orders/:id/visit/payment-confirmation` (ya existente).** |
+| `GET /orders/:orderId/receipts`                        | `ReceiptsView`. El comprobante es solo referencia: mostrar `referenceNotice`.
+| `GET /orders/:orderId/payments/declarations/:declarationId/reference` | Comprobante `image/webp` de una declaración con `hasReference` (pedirlo con `HttpClient` como Blob).                                                                                                                                                                                        |
 | `GET /admin/payments/differences?page&limit`           | admin: `{ data: { paymentId, orderId, concept, clientAmount, workerAmount, difference, createdAt }[], meta }`                                                                                                                                                        |
 
 ### Anticipo (25 %)

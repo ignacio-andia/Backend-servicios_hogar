@@ -1,11 +1,15 @@
 import { Module } from '@nestjs/common';
+import { MulterModule } from '@nestjs/platform-express';
 import { PrismaModule } from '../../prisma/prisma.module.js';
+import { StorageModule } from '../../storage/storage.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { OffersModule } from '../offers/offers.module.js';
+import { OrdersConfig } from '../orders/orders.config.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { ServiceWorkflowModule } from '../service-workflow/service-workflow.module.js';
 import { WorkerProfileModule } from '../worker-profile/worker-profile.module.js';
 import { CancellationSummaryService } from './cancellation-summary.service.js';
+import { PaymentReferencesService } from './payment-references.service.js';
 import { PaymentsConfig } from './payments.config.js';
 import { PaymentsController } from './payments.controller.js';
 import { PaymentsIntegration } from './payments.integration.js';
@@ -27,11 +31,22 @@ import { PaymentsService } from './payments.service.js';
     ServiceWorkflowModule,
     WorkerProfileModule,
     NotificationsModule,
+    StorageModule,
+    // RF-41: un comprobante por declaracion, en memoria y con el mismo peso
+    // maximo que las fotos del pedido; multer corta antes de leer de mas.
+    MulterModule.registerAsync({
+      imports: [OrdersModule],
+      inject: [OrdersConfig],
+      useFactory: (orders: OrdersConfig) => ({
+        limits: { fileSize: orders.imageMaxBytes, files: 1, fields: 10 },
+      }),
+    }),
   ],
   controllers: [PaymentsController],
   providers: [
     PaymentsConfig,
     PaymentsService,
+    PaymentReferencesService,
     CancellationSummaryService,
     PaymentsIntegration,
   ],

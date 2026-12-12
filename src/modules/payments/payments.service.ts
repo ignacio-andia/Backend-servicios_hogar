@@ -17,6 +17,7 @@ import {
   OffersService,
 } from '../offers/offers.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import type { UploadedImageFile } from '../orders/images/order-image.processor.js';
 import { OrdersService, lockOrder } from '../orders/orders.service.js';
 import { WorkerProfileService } from '../worker-profile/worker-profile.service.js';
 import { WorkflowQueryService } from '../service-workflow/workflow-query.service.js';
@@ -43,6 +44,10 @@ import {
   money,
   toDeclarationView,
 } from './payment-views.js';
+import {
+  PaymentReferencesService,
+  type ReferenceDownload,
+} from './payment-references.service.js';
 import { PaymentsConfig } from './payments.config.js';
 import {
   CONCEPT_LABELS,
@@ -100,6 +105,7 @@ const DECLARATION_SELECT = {
   userId: true,
   method: true,
   amount: true,
+  referenceFileKey: true,
   createdAt: true,
 } satisfies Prisma.PaymentDeclarationSelect;
 
@@ -137,6 +143,7 @@ export class PaymentsService {
     private readonly workerProfiles: WorkerProfileService,
     private readonly notifications: NotificationsService,
     private readonly config: PaymentsConfig,
+    private readonly references: PaymentReferencesService,
   ) {}
 
   // ---------------------------------------------------------------------
@@ -282,6 +289,29 @@ export class PaymentsService {
         ),
       };
     });
+  }
+
+  /**
+   * Comprobante adjunto a una declaracion (RF-41): solo una referencia. Mismos
+   * permisos que las constancias; sin comprobante o de otro pedido, 404.
+   */
+  async openReference(
+    viewer: PaymentsViewer,
+    orderId: string,
+    declarationId: string,
+  ): Promise<ReferenceDownload> {
+    await this.requireAccess(this.prisma, viewer, orderId);
+    const declaration = await this.prisma.paymentDeclaration.findFirst({
+      where: { id: declarationId, payment: { orderId } },
+      select: { referenceFileKey: true, referenceSizeBytes: true },
+    });
+    if (!declaration?.referenceFileKey || !declaration.referenceSizeBytes) {
+      throw new NotFoundException('La declaración no tiene comprobante');
+    }
+    return this.references.open(
+      declaration.referenceFileKey,
+      declaration.referenceSizeBytes,
+    );
   }
 
   /** Pagos cuyas declaraciones difieren en el monto, para revision (RF-42 A1). */
@@ -436,6 +466,7 @@ export class PaymentsService {
     orderId: string,
     concept: PaymentConcept,
     dto: DeclarePaymentDto,
+    reference?: UploadedImageFile,
   ): Promise<DeclarationResult> {
     if (!allowedMethods(concept).includes(dto.method)) {
       throw new BadRequestException(
@@ -455,8 +486,13 @@ export class PaymentsService {
       );
     }
 
+    // RF-41: el comprobante se procesa y se guarda antes de la transaccion; si
+    // la declaracion no se registra (error o confirmacion repetida), se
+    // descarta.
+    const stored = reference ? await this.references.store(reference) : null;
+    let referenceSaved = false;
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
         if (declaredBy === 'TRABAJADOR') {
           // Pago de un trabajo ya acordado: una solicitud de cambio de zona
           // pendiente no lo detiene (RF-13).
@@ -544,8 +580,11 @@ export class PaymentsService {
             userId,
             method: dto.method,
             amount,
+            referenceFileKey: stored?.key ?? null,
+            referenceSizeBytes: stored?.sizeBytes ?? null,
           },
         });
+        referenceSaved = stored !== null;
 
         const declarations = await tx.paymentDeclaration.findMany({
           where: { paymentId: payment.id },
@@ -566,6 +605,7 @@ export class PaymentsService {
           concept,
           amount,
           view,
+          withReference: stored !== null,
         });
         const orderTransition = await this.maybeRegisterAdvance(tx, {
           orderId,
@@ -580,7 +620,14 @@ export class PaymentsService {
           orderTransition,
         };
       });
+      if (stored && !referenceSaved) {
+        await this.references.discard(stored);
+      }
+      return result;
     } catch (error) {
+      if (stored) {
+        await this.references.discard(stored);
+      }
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === PRISMA_UNIQUE_VIOLATION
@@ -704,6 +751,7 @@ export class PaymentsService {
         payment.expectedAmount,
         declarations,
       ),
+      withReference: false,
     });
   }
 
@@ -833,6 +881,7 @@ export class PaymentsService {
       userId: string;
       method: DeclarationView['method'];
       amount: Prisma.Decimal;
+      referenceFileKey: string | null;
       createdAt: Date;
     }[],
   ): PaymentView {
@@ -927,6 +976,7 @@ export class PaymentsService {
       concept: PaymentConcept;
       amount: Prisma.Decimal;
       view: PaymentView;
+      withReference: boolean;
     },
   ): Promise<void> {
     const label = CONCEPT_LABELS[event.concept];
@@ -945,6 +995,9 @@ export class PaymentsService {
           (event.declaredBy === 'CLIENTE'
             ? `El cliente declaró haber pagado el ${label} (Bs ${event.amount.toFixed(2)}).`
             : `El trabajador confirmó haber recibido el ${label} (Bs ${event.amount.toFixed(2)}).`) +
+          (event.withReference
+            ? ' Adjuntó un comprobante como referencia.'
+            : '') +
           (event.view.reconciled
             ? ' Los montos coinciden: el pago quedó conciliado.'
             : ''),

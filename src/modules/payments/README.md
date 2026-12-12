@@ -13,9 +13,18 @@ de las partes. Toda respuesta de pagos incluye el aviso de pago directo
 | `payment_declarations` | Declaración de una parte (`CLIENTE` o `TRABAJADOR`): usuario, método (`EFECTIVO`/`QR`), monto, fecha y hora. **Una por pago y parte**, `amount > 0`. Solo inserción (trigger): es la constancia del pago. |
 | `service_receipts`     | Constancia del servicio: una por pedido con acuerdo (cliente, trabajador, monto acordado). Se emite al aceptar la oferta, en la misma transacción. Solo inserción.                                        |
 
-`referenceFileKey` (comprobante de QR como **referencia**, no prueba de cobro)
-está reservado en `payment_declarations`; **la subida de comprobantes todavía no
-está implementada**.
+**Comprobante (RF-41 criterio 2, CU-41 A1, CU-39 A2):** quien declara puede
+adjuntar una imagen (por ejemplo, la captura de un pago por QR) en el campo
+`reference`. Se guarda **solo como referencia, no como prueba de que el dinero
+llegó** (`referenceNotice` de las constancias). Se procesa como las fotos del
+pedido (`OrderImageProcessor`: contenido real JPG, PNG o WebP, orientación
+corregida, WebP sin EXIF ni GPS, peso máximo `ORDER_IMAGE_MAX_MB`) y queda en
+`payment_declarations.reference_file_key` y `reference_size_bytes`
+(migración `20261212020000_payment_reference`, CHECK: las dos juntas). Como la
+declaración es de solo inserción, el comprobante va en la misma petición y no se
+cambia ni se borra. El archivo se guarda antes de la transacción; si la
+declaración no se registra (error, 409 o confirmación repetida), se descarta.
+La vista solo dice `hasReference`; la clave del archivo nunca sale.
 
 ## Reglas
 
@@ -92,16 +101,21 @@ está implementada**.
 | `GET /orders/:orderId/payments`                        | cliente dueño, trabajador asignado, administrador | `PaymentsOverview`                                                          |
 | `POST /orders/:orderId/payments/:concept/declarations` | cliente dueño o trabajador asignado               | 201 `DeclarationResult`                                                     |
 | `GET /orders/:orderId/receipts`                        | cliente dueño, trabajador asignado, administrador | `ReceiptsView`                                                              |
+| `GET /orders/:orderId/payments/declarations/:declarationId/reference` | cliente dueño, trabajador asignado, administrador | comprobante `image/webp` (`private, no-store`); 404 sin comprobante (RF-41) |
 | `GET /orders/:orderId/cancellation-summary`            | cliente dueño, trabajador asignado, administrador | `CancellationSummaryView` (solo lectura; 409 no cancelado, 404 sin resumen) |
 | `GET /admin/payments/differences?page&limit`           | administrador                                     | pagos cuyas declaraciones difieren en el monto (RF-42 A1)                   |
 
 `:concept` ∈ `VISITA | ANTICIPO | SALDO`. Body de la declaración:
-`{ "amount": "30.13", "method": "EFECTIVO" | "QR" }`. El monto es texto decimal
+`{ "amount": "30.13", "method": "EFECTIVO" | "QR" }` en JSON, o los mismos
+campos en `multipart/form-data` con el comprobante opcional en `reference`
+(RF-41). El monto es texto decimal
 mayor que 0, con hasta 8 enteros y 2 decimales (un número JSON también se
 acepta). **La parte (cliente o trabajador) sale del pedido y del token, nunca del
 cuerpo**; campos extra → 400.
 
-Errores: 400 datos inválidos o método no permitido (la visita solo en efectivo);
+Errores: 400 datos inválidos, método no permitido (la visita solo en efectivo)
+o comprobante que no es una imagen JPG, PNG o WebP; 413 comprobante de más de
+`ORDER_IMAGE_MAX_MB`;
 401 sin sesión; 403 rol sin acceso a la ruta (una cuenta solo administrador en
 `POST`) o trabajador no habilitado; **404** pedido ajeno o inexistente; **409**
 estado del pedido que no admite el concepto, pedido sin oferta aceptada, ya
@@ -125,7 +139,7 @@ POST /api/orders/{orderId}/payments/ANTICIPO/declarations
     "comparison": "SOLO_CLIENTE", "difference": null, "methodsMatch": null,
     "reconciled": false, "reconciledAt": null,
     "declarations": [{ "id": "…", "declaredBy": "CLIENTE", "userId": "…",
-      "method": "QR", "amount": "30.13", "createdAt": "…" }]
+      "method": "QR", "amount": "30.13", "hasReference": false, "createdAt": "…" }]
   }
 }
 ```
@@ -144,7 +158,11 @@ POST /api/orders/{orderId}/payments/ANTICIPO/declarations
 - `PaymentsIntegration` también registra en `AdvanceConfirmationRegistry`
   (OrdersModule) la verificación `hasValidAdvanceConfirmation`.
 - Notificaciones (`PAGO_DECLARADO`, `PAGO_CON_DIFERENCIA`) con el `tx` de la
-  declaración. Sin llamadas externas.
+  declaración. Sin llamadas externas. Si la declaración trae comprobante, el
+  aviso a la contraparte lo dice.
+- Comprobantes: `PaymentReferencesService` usa `OrderImageProcessor`
+  (OrdersModule), `FileStorage` y `FileDeletionService` (StorageModule), en el
+  espacio `payment-references`.
 - Orden de bloqueos: trabajador (si declara el trabajador) → pedido.
 
 ## Configuración

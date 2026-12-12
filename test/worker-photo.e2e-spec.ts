@@ -275,5 +275,15 @@ describe('Foto del perfil publico del trabajador (RF-11, e2e)', () => {
         data: { photoKey: 'worker-photos/x.webp' },
       }),
     ).rejects.toThrow();
+    // Sin el tamano tampoco: un NULL no debe pasar el CHECK.
+    await expect(
+      prisma.workerProfile.update({
+        where: { id: profileId },
+        data: {
+          photoKey: 'worker-photos/x.webp',
+          photoUpdatedAt: new Date(),
+        },
+      }),
+    ).rejects.toThrow(/worker_profiles_photo_check/);
   });
 });

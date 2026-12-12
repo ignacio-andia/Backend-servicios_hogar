@@ -22,6 +22,7 @@ const declaration = (id: string) => ({
   userId: 'cliente',
   amount: '100.00',
   method: 'QR' as const,
+  hasReference: false,
 });
 
 const later = (id: string): DeclarationAfterCancellation => ({
