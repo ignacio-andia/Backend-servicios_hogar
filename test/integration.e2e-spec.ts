@@ -106,6 +106,7 @@ describe('Integracion de la aplicacion (AppModule, e2e)', () => {
     ['post', `/api/orders/${id}/finish`],
     ['post', `/api/orders/${id}/claims`],
     ['get', `/api/admin/claims`],
+    ['get', `/api/admin/claims/summary`],
     ['get', `/api/orders/${id}/payments`],
     ['get', `/api/orders/${id}/receipts`],
     ['post', `/api/orders/${id}/payments/ANTICIPO/declarations`],

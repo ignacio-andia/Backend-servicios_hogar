@@ -7,6 +7,7 @@ import {
   dueAtError,
   isOverdue,
   situationWhere,
+  countByPriority,
 } from './claims.rules.js';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
@@ -65,5 +66,15 @@ describe('aviso al responsable (RN-9)', () => {
     expect(notification.title).toBe('Reclamo asignado');
     expect(notification.message).toContain('prioridad urgente');
     expect(notification.resource).toEqual({ type: 'RECLAMO', id: 'claim-1' });
+  });
+
+  it('cuenta por prioridad y deja en 0 las que no tienen reclamos (RF-51)', () => {
+    expect(
+      countByPriority([
+        { priority: ClaimPriority.URGENTE, _count: { _all: 2 } },
+        { priority: ClaimPriority.BAJA, _count: { _all: 5 } },
+      ]),
+    ).toEqual({ URGENTE: 2, ALTA: 0, MEDIA: 0, BAJA: 5 });
+    expect(countByPriority([])).toEqual({ URGENTE: 0, ALTA: 0, MEDIA: 0, BAJA: 0 });
   });
 });

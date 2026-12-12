@@ -25,6 +25,7 @@ import type { PublicUser } from '../users/users.service.js';
 import type {
   ClaimAssigneeView,
   ClaimPartyView,
+  ClaimsSummaryView,
   ClaimView,
   PaginatedClaims,
 } from './claim-views.js';
@@ -101,6 +102,14 @@ export class ClaimsController {
   @Auth(RoleName.ADMINISTRADOR)
   list(@Query() query: ListClaimsQueryDto): Promise<PaginatedClaims> {
     return this.claims.listForAdmin(query);
+  }
+
+  // RF-51: contadores del panel. Tambien va ANTES de 'admin/claims/:claimId'
+  // para que "summary" no se tome como un claimId.
+  @Get('admin/claims/summary')
+  @Auth(RoleName.ADMINISTRADOR)
+  summary(): Promise<ClaimsSummaryView> {
+    return this.claims.summaryForAdmin();
   }
 
   // IMPORTANTE: va ANTES de 'admin/claims/:claimId'. Express empareja las

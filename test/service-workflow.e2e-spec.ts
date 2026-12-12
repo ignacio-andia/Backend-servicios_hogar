@@ -684,6 +684,23 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       }).expect(409);
     });
 
+    it('el resumen del panel cuenta pendientes, vencidos y sin responsable (RF-51)', async () => {
+      await get(client, '/admin/claims/summary').expect(403);
+      const before = await get(admin, '/admin/claims/summary').expect(200);
+
+      const orderId = await finishedOrder();
+      const created = await claim(client, orderId).expect(201);
+      const claimId = created.body.id as string;
+      // Lo vencemos a proposito: fecha limite una hora en el pasado.
+      await prisma.$executeRaw`UPDATE "claims" SET "due_at" = now() - interval '1 hour' WHERE "id" = ${claimId}::uuid`;
+
+      const after = await get(admin, '/admin/claims/summary').expect(200);
+      expect(after.body.pending).toBe(before.body.pending + 1);
+      expect(after.body.overdue).toBe(before.body.overdue + 1);
+      expect(after.body.unassigned).toBe(before.body.unassigned + 1);
+      expect(after.body.byPriority.MEDIA).toBe(before.body.byPriority.MEDIA + 1);
+    });
+
     it('reclamo y cierre por plazo en carrera: gana exactamente uno', async () => {
       for (let i = 0; i < 4; i += 1) {
         const orderId = await finishedOrder();

@@ -41,6 +41,7 @@ import {
   ClaimAssigneeView,
   ClaimPartyView,
   ClaimSummary,
+  ClaimsSummaryView,
   ClaimView,
   PaginatedClaims,
 } from './claim-views.js';
@@ -48,6 +49,7 @@ import { ClaimsConfig } from './claims.config.js';
 import {
   assigneeToNotify,
   assignmentNotification,
+  countByPriority,
   defaultDueAt,
   dueAtError,
   isOverdue,
@@ -367,6 +369,35 @@ export class ClaimsService {
     };
   }
 
+    /**
+   * RF-51: contadores del panel de reclamos. Usa las mismas reglas que los
+   * filtros del listado (situationWhere), así el número de cada tarjeta
+   * coincide con lo que se ve al abrirla. Todo con el reloj de la BD.
+   */
+  async summaryForAdmin(): Promise<ClaimsSummaryView> {
+    const now = await dbClock(this.prisma);
+    const pending = situationWhere('PENDIENTE', now);
+
+    const [total, overdue, unassigned, groups] = await this.prisma.$transaction([
+      this.prisma.claim.count({ where: pending }),
+      this.prisma.claim.count({ where: situationWhere('VENCIDO', now) }),
+      this.prisma.claim.count({ where: { ...pending, assignedToId: null } }),
+      this.prisma.claim.groupBy({
+        by: ['priority'],
+        where: pending,
+        _count: { _all: true },
+        orderBy: { priority: 'asc' },
+      }),
+    ]);
+
+    return {
+      pending: total,
+      overdue,
+      unassigned,
+      byPriority: countByPriority(groups),
+      generatedAt: now,
+    };
+  }
   /** RN-3: administradores activos que pueden ser responsables. */
   listAssignees(): Promise<ClaimAssigneeView[]> {
     return this.prisma.user.findMany({

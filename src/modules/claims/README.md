@@ -15,7 +15,8 @@ Reclamos del cliente y decisión del administrador (RF-37, RF-38). Depende de
 | `GET /admin/claims/:claimId` | administrador | reclamo y fotos; el historial del pedido está en `GET /orders/admin/:id` y las constancias las expone PaymentsModule |
 | `POST /admin/claims/:claimId/review` | administrador | ABIERTO → EN_REVISION (CU-38 A1) |
 | `POST /admin/claims/:claimId/decision` | administrador | `{ decision, justification }` obligatorios → reclamo RESUELTO y pedido CERRADO |
-| `GET /admin/claims/assignees` | administrador | administradores activos que pueden ser responsables |
+| `GET /admin/claims/assignees` | administrador |administradores activos que pueden ser responsables |
+| `GET /admin/claims/summary` | administrador | RF-51: `{ pending, overdue, unassigned, byPriority, generatedAt }`, solo reclamos pendientes (RN-6), con las mismas reglas que el filtro `situation` |
 | `PATCH /admin/claims/:claimId/assignment` | administrador | `{ priority, assignedToId?, dueAt? }` → cambia prioridad, responsable y fecha límite; 400 responsable inválido o fecha fuera de rango; 409 reclamo RESUELTO |
 
 Errores: 400 datos inválidos; 404 reclamo/pedido ajeno; 409 fuera de plazo,

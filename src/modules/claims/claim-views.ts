@@ -73,3 +73,20 @@ export interface PaginatedClaims {
   data: ClaimSummary[];
   meta: { page: number; limit: number; total: number; totalPages: number };
 }
+
+/**
+ * Contadores del panel de reclamos (RF-51). Solo cuenta reclamos pendientes
+ * (ABIERTO o EN_REVISION, RN-6): los resueltos ya no requieren acción.
+ */
+export interface ClaimsSummaryView {
+  /** Pendientes en total. */
+  pending: number;
+  /** Pendientes con la fecha límite pasada. */
+  overdue: number;
+  /** Pendientes sin responsable asignado. */
+  unassigned: number;
+  /** Pendientes por prioridad; una prioridad sin reclamos vale 0. */
+  byPriority: Record<ClaimPriority, number>;
+  /** Momento (reloj de la BD) con el que se calcularon los vencidos. */
+  generatedAt: Date;
+}
