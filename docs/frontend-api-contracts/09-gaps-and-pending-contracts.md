@@ -64,7 +64,7 @@ Solo se documentan los hallazgos y su impacto: no se modificó el backend. Prior
 | Cambio de zona del trabajador (RF-13)                                                              | ✅ Solicitud, decisión y bloqueo de oportunidades nuevas operativos; fuentes `PEDIDOS` y `OFERTAS` registradas ([05](05-auth-and-permissions.md#cambio-de-zona-pendiente-rf-13)) | —                   |
 | Notificaciones de pedidos, ofertas, trabajo, reclamos, pagos y calificaciones                      | ✅ Tipos en 04                                                                                                                                                                   | —                   |
 | Notificaciones por correo, SMS o push                                                              | ⛔ Fuera de alcance                                                                                                                                                              | —                   |
-| Indicación de perfil revisado (RF-12)                                                              | ❓                                                                                                                                                                               | Texto del docente   |
+| Indicación de perfil revisado (RF-12)                                                              | ✅ #106 (`profile.review`)                                                                                                                                                       | Redacción por confirmar |
 | Perfil público (RF-11)                                                                             | ✅ #106, #107                                                                                                                                                                    | —                   |
 | Búsqueda de trabajadores (RF-16)                                                                   | ✅ #114                                                                                                                                                                          | —                   |
 | Ofertas y negociación (RF-19 a RF-24)                                                              | ✅ #69–#79 (T6) y #126–#128 (parámetros, RF-23). El administrador ve el historial en #112                                                                           | —                   |
@@ -92,7 +92,7 @@ Solo se documentan los hallazgos y su impacto: no se modificó el backend. Prior
 - Soporte de HEIC (la cantidad ya está definida: hasta 4 fotos, T5.3).
 - Si aprobar un cambio de zona devuelve el perfil a revisión.
 - Si se vuelve a verificar el trabajo activo al aprobar.
-- Texto de RF-12.
+- Confirmar la redacción de la indicación de RF-12.
 
 - Recuperación de contraseña (RF-05): canal (correo o SMS), proveedor y credenciales, enlace o código, y su vigencia.
 - Reclamos urgentes (CU-51 A1): a partir de cuánto tiempo sin atender.
