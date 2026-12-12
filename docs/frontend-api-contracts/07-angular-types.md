@@ -407,6 +407,8 @@ export interface WorkerProfile {
   specialties: CatalogRef[];
   schedules: Schedule[];
   pendingRequirements: PendingRequirement[];
+  /** RF-11: fecha de la foto vigente; null sin foto (#130 propia, #133 pública). */
+  photoUpdatedAt: string | null;
   canEdit: boolean;
   canSubmit: boolean;
 }

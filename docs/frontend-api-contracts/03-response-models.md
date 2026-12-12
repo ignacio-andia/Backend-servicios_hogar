@@ -246,6 +246,7 @@ Formas de `details` que escribe el código hoy:
 | `specialties`            | `CatalogRef[]`         | no       |           | Ordenadas por nombre                                                                                                                                                   |
 | `schedules`              | `ScheduleView[]`       | no       |           | Por día (LUNES→DOMINGO) y hora de inicio                                                                                                                               |
 | `pendingRequirements`    | `PendingRequirement[]` | no       | ✔         | Lo que falta para enviar a revisión                                                                                                                                    |
+| `photoUpdatedAt`         | string (ISO) \| null    | sí       |           | RF-11: fecha de la foto vigente; `null` sin foto. La foto se pide a #130 (propia) o #133 (pública) |
 | `canEdit`                | boolean                | no       | ✔         | Estado `BORRADOR`, `OBSERVADO`, `RECHAZADO` o `SUSPENDIDO` (afecta a datos, especialidades y documentos; **no** a los horarios ni a la zona fuera de `BORRADOR`)       |
 | `canSubmit`              | boolean                | no       | ✔         | Estado `BORRADOR`, `OBSERVADO` o `RECHAZADO` y sin requisitos pendientes. En `SUSPENDIDO` es `false` aunque `canEdit` sea `true`: no puede enviarse a revisión (T4-F7) |
 

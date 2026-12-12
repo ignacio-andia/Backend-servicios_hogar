@@ -1,4 +1,4 @@
-# WorkerProfileModule: perfil del trabajador y zona (RF-06 a RF-13)
+# WorkerProfileModule: perfil del trabajador y zona (RF-06 a RF-13, RF-47)
 
 Los endpoints, estados y documentos están en el [README raíz](../../../README.md)
 y en los [contratos](../../../docs/frontend-api-contracts/README.md). Este
@@ -57,6 +57,30 @@ solicitud bloquean la fila del perfil, así que se ejecutan de a una por
 trabajador. Contraofertar y aceptar deciden además el vencimiento con
 `clock_timestamp()`, ya con los bloqueos, para no continuar una oferta que
 venció para una solicitud que ya no la contó.
+
+## Foto del perfil público (RF-11)
+
+`WorkerPhotoService` guarda una sola foto por perfil en el almacenamiento
+privado (`worker-photos/`). La procesa como las fotos de los pedidos
+(orientación, sRGB, WebP sin metadatos) pero recorta un cuadrado de 400 px.
+Reemplazar o quitar la foto encola la anterior en `pending_file_deletions`
+dentro de la misma transacción y la borra después de confirmar; si la base de
+datos falla, se borra la nueva. Las tres columnas `photo_*` de
+`worker_profiles` van juntas (CHECK `worker_profiles_photo_check`).
+
+La foto pública (`GET /api/workers/:workerId/photo`, en
+`WorkerPhotosController`) usa el mismo criterio que el perfil público: solo
+perfiles `APROBADO` de cuentas activas con rol de trabajador. Si el
+trabajador es suspendido, la foto deja de verse sin borrarse.
+
+## Búsqueda y trabajo en curso para el administrador (RF-47)
+
+`GET /admin/profiles?search=` busca cada palabra en el nombre, el apellido o
+el correo de la cuenta. El detalle (`GET /admin/profiles/:profileId`) trae
+`activeWork`: los pedidos asignados activos y las ofertas vigentes, con las
+mismas fuentes que `WorkerActiveWorkRegistry`, para que el administrador los
+vea antes de suspender (CU-47 A1). Es solo informativo: la suspensión decide
+con sus propios bloqueos.
 
 ## Pendiente
 

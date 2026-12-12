@@ -328,7 +328,7 @@ calificó este pedido."`; #106 y #107 404 `"El trabajador no existe"` si no es
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ReviewView`              | `id`, `orderId`, `authorRole`, `rating`, `comment \| null`, `createdAt`, `hidden`, `pendingReview` (marcada por lenguaje ofensivo y sin revisar)                                                                                            |
 | `MyReviewStatus`          | `orderId`, `canReview`, `reason \| null`, `alreadyReviewed`, `review: ReviewView \| null`                                                                                                                                                   |
-| `PublicWorkerProfileView` | `profile: { workerId, firstName, lastName, yearsOfExperience, description \| null, zone: CatalogRef \| null, specialties: CatalogRef[] }`, `rating: { average \| null, count, message \| null }`, `recentOpinions` (hasta 5)                |
+| `PublicWorkerProfileView` | `profile: { workerId, firstName, lastName, yearsOfExperience, description \| null, zone: CatalogRef \| null, specialties: CatalogRef[], schedules: { dayOfWeek, startTime, endTime }[], photoUpdatedAt \| null }` (horarios activos y fecha de la foto, RF-11; la foto se pide a #133), `rating: { average \| null, count, message \| null }`, `recentOpinions` (hasta 5)                |
 | `PublicOpinionView`       | `id`, `rating`, `comment \| null`, `createdAt`, `author` (nombre e inicial, p. ej. `"María P."`)                                                                                                                                            |
 | `AdminReviewView`         | `ReviewView` más `authorId`, `targetId`, `author` y `target` (`{ id, firstName, lastName }`), `hiddenAt \| null`, `hiddenById \| null`, `flaggedTerms: string[]`, `flaggedAt \| null`, `flagReviewedAt \| null`, `flagReviewedById \| null` |
 
@@ -416,8 +416,9 @@ sean el propio cliente. Categoría o zona inactiva: lista vacía; inexistente: 4
 `WorkerSearchPage`: `data`, `meta`, `message` (aviso cuando no hay resultados,
 si no `null`). Cada elemento: `workerId`, `firstName`, `lastName`,
 `yearsOfExperience`, `description`, `zone`, `specialties`, `schedules`
-(`{ dayOfWeek, startTime, endTime }`, no son reservas) y
-`rating: { average, count }`. Sin teléfono ni correo.
+(`{ dayOfWeek, startTime, endTime }`, no son reservas), `photoUpdatedAt`
+(`null` sin foto; la foto se pide a #133) y `rating: { average, count }`.
+Sin teléfono ni correo.
 
 ### #115 Reportes (RF-52)
 

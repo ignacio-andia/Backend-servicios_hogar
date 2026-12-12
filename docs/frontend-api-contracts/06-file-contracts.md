@@ -21,6 +21,10 @@
 | Estado requerido          | Perfil `BORRADOR`, `OBSERVADO`, `RECHAZADO` o `SUSPENDIDO` para subir o reemplazar (409). Descargar en cualquier estado | Pedido `PUBLICADO` o `EN_NEGOCIACION`, sin vencer para subir, reemplazar o borrar (409)                                                                                                                                                   |
 | Respuesta de la subida    | `WorkerDocumentView` (201)                                                                                              | Crear: `OrderWithWarnings` (201). Agregar: `OwnerOrderView` (201). Reemplazar: `OwnerOrderView` (200). Borrar: `OwnerOrderView` (200)                                                                                                     |
 
+## Foto del perfil del trabajador (RF-11)
+
+Una sola foto por perfil, con `file` en `multipart/form-data` (#131). Se aceptan JPEG, PNG o WebP detectados por el contenido con `sharp`, con el mismo tope que los documentos (`WORKER_DOCUMENT_MAX_MB`, 413 si se supera). Se reorienta según EXIF, se recorta un **cuadrado de 400 px** al centro y se guarda como WebP sRGB sin EXIF, GPS, XMP ni ICC; solo se guarda esa versión. Reemplazar o quitar (#132) borra la anterior por la cola compartida (`pending_file_deletions`). Se cambia en cualquier estado del perfil: no es parte de la verificación. La propia se ve con #130; la pública con #133, solo si el perfil público existe (aprobado y cuenta activa). En Angular, la pública se muestra con `<img src="/api/workers/:workerId/photo?v=photoUpdatedAt">`: no necesita token.
+
 ## Fotos de reclamos
 
 Se suben con el reclamo (#92, campo `images`, opcionales por defecto: `CLAIM_MIN_IMAGES` 0 y `CLAIM_MAX_IMAGES` 20) y se procesan como las fotos de pedidos (WebP sin metadatos, peso máximo `ORDER_IMAGE_MAX_MB`). No se reemplazan ni se borran. Se descargan con #94.
