@@ -166,7 +166,7 @@ declaración no se edita ni se repite."`.
 | Modelo                  | Campos                                                                                                                                                                                                           |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PaymentsOverview`      | `orderId`, `orderStatus`, `notice`, `agreement: { baseAmount, acceptedAdditional, totalAmount } \| null`, `advanceTransition: "ACTIVA"`, `payments: PaymentView[]`, `balance: BalanceView`                       |
-| `PaymentView`           | `concept`, `paymentId \| null`, `expectedAmount \| null` (null en el saldo), `requiredConfirmation: "TRABAJADOR"`, `declarations: DeclarationView[]`, `comparison`, `difference \| null`, `methodsMatch \| null` |
+| `PaymentView`           | `concept`, `paymentId \| null`, `expectedAmount \| null` (null en el saldo), `requiredConfirmation: "TRABAJADOR"`, `declarations: DeclarationView[]`, `comparison`, `difference \| null`, `methodsMatch \| null`, `reconciled`, `reconciledAt \| null` |
 | `DeclarationView`       | `id`, `declaredBy`, `userId`, `method`, `amount`, `createdAt`                                                                                                                                                    |
 | `BalanceView`           | `status: "CALCULADO" \| "PENDIENTE_INTEGRACION" \| "NO_APLICA"`, `amount \| null`, `advanceAmount \| null`, `additionalBudgetsTotal \| null`, `note`. Ver «Saldo según el estado del pedido»                     |
 | `DeclarationResult`     | `notice`, `payment: PaymentView`, `orderTransition: "ANTICIPO_REGISTRADO" \| "NO_APLICA"`                                                                                                                        |
@@ -174,7 +174,9 @@ declaración no se edita ni se repite."`.
 | `PaymentDifferenceView` | `paymentId`, `orderId`, `concept`, `clientAmount`, `workerAmount`, `difference` (trabajador − cliente), `createdAt`                                                                                              |
 
 `comparison`: `SIN_DECLARACIONES`, `SOLO_CLIENTE`, `SOLO_TRABAJADOR`,
-`MONTOS_COINCIDEN`, `MONTOS_DIFERENTES` (informativa).
+`MONTOS_COINCIDEN`, `MONTOS_DIFERENTES`. Con `MONTOS_COINCIDEN` el pago figura
+como conciliado (`reconciled: true`, RF-42 criterio 2); `reconciledAt` es la
+fecha de la segunda declaración. La forma de pago distinta no impide conciliar.
 
 ### Saldo según el estado del pedido (#99)
 

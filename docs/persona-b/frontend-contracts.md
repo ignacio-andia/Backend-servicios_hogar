@@ -20,7 +20,7 @@ type DeclarationComparison =
   | 'SOLO_CLIENTE'
   | 'SOLO_TRABAJADOR'
   | 'MONTOS_COINCIDEN'
-  | 'MONTOS_DIFERENTES'; // informativo, NO es conciliación
+  | 'MONTOS_DIFERENTES'; // MONTOS_COINCIDEN = pago conciliado (reconciled)
 type RequiredConfirmation = 'TRABAJADOR'; // en los tres conceptos
 type OrderTransitionOutcome = 'ANTICIPO_REGISTRADO' | 'NO_APLICA';
 ```
@@ -57,6 +57,8 @@ interface PaymentView {
   comparison: DeclarationComparison;
   difference: string | null; // trabajador − cliente
   methodsMatch: boolean | null;
+  reconciled: boolean; // RF-42: ambas partes declararon el mismo monto
+  reconciledAt: string | null; // fecha de la segunda declaración
 }
 interface PaymentsOverview {
   orderId: string;

@@ -36,8 +36,16 @@ está implementada**.
 - **Confirmaciones distintas por concepto:** `VISITA`, `ANTICIPO` y `SALDO`
   exigen al trabajador asignado. La del cliente («Ya pagué», RF-42) es siempre
   complementaria. **Una declaración nunca completa ni se infiere de la otra.** La
-  comparación (`SOLO_CLIENTE`, `SOLO_TRABAJADOR`, `MONTOS_COINCIDEN`,
-  `MONTOS_DIFERENTES`) es **informativa**, no una conciliación.
+  comparación es `SOLO_CLIENTE`, `SOLO_TRABAJADOR`, `MONTOS_COINCIDEN` o
+  `MONTOS_DIFERENTES`.
+- **Pago conciliado (RF-42 criterio 2):** cuando el cliente y el trabajador
+  declararon el mismo monto, el pago figura como conciliado (`reconciled: true`,
+  `reconciledAt` = fecha de la segunda declaración). Una forma de pago distinta
+  se informa (`methodsMatch: false`) pero no impide la conciliación; un monto
+  distinto queda para revisión del administrador (RF-42 A1). Conciliar no cambia
+  el estado del pedido y no se guarda aparte: sale de las dos declaraciones, que
+  son de solo inserción. La contraparte recibe el aviso «Pago declarado» con la
+  frase «el pago quedó conciliado».
 - **Anticipo: lo confirma exclusivamente el trabajador asignado (decisión
   funcional definitiva).**
   - El cliente puede declarar que pagó (`POST …/payments/ANTICIPO/declarations`);
@@ -115,6 +123,7 @@ POST /api/orders/{orderId}/payments/ANTICIPO/declarations
     "concept": "ANTICIPO", "paymentId": "…", "expectedAmount": "30.13",
     "requiredConfirmation": "TRABAJADOR",
     "comparison": "SOLO_CLIENTE", "difference": null, "methodsMatch": null,
+    "reconciled": false, "reconciledAt": null,
     "declarations": [{ "id": "…", "declaredBy": "CLIENTE", "userId": "…",
       "method": "QR", "amount": "30.13", "createdAt": "…" }]
   }
