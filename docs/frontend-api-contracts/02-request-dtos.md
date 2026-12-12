@@ -273,6 +273,7 @@ En la subida (`POST …/documents`), en cambio, sí hay DTO: un campo de texto d
 | `status` | `WorkerProfileStatus` | Omitible (sin valor: todos los estados) | Uno de los 6 valores; por ejemplo `PENDIENTE` para la cola de revisión |
 | `zoneId` | string | Omitible | UUID de la zona del perfil |
 | `categoryId` | string | Omitible | UUID: perfiles que tienen esa especialidad |
+| `search` | string | Omitible | Hasta 100 caracteres después de recortar. Cada palabra debe aparecer en el nombre, el apellido o el correo de la cuenta, sin distinguir mayúsculas (RF-47) |
 | `page` | number | Omitible (1) | ≥ 1 |
 | `limit` | number | Omitible (20) | 1 a 100 |
 

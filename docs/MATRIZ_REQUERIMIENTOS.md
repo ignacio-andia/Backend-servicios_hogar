@@ -15,8 +15,8 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 
 | Estado                       | RF (56) | RNF (10) |
 | ---------------------------- | ------- | -------- |
-| IMPLEMENTADO Y VERIFICADO    | 36      | 3        |
-| IMPLEMENTADO PARCIALMENTE    | 18      | 3        |
+| IMPLEMENTADO Y VERIFICADO    | 37      | 3        |
+| IMPLEMENTADO PARCIALMENTE    | 17      | 3        |
 | PENDIENTE                    | 2       | 0        |
 | NO APLICA / FUERA DE ALCANCE | 0       | 4        |
 
@@ -70,7 +70,7 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 | RF-44 | Calificación mutua                               | IMPLEMENTADO PARCIALMENTE | `reviews/reviews.service.ts`, `reviews/review-eligibility.policy.ts`                               | `t/payments-reviews.e2e`                                              | Deshabilitada hasta definir los estados; sin marcado de lenguaje ofensivo (A1).                           |
 | RF-45 | Calificar solo trabajos terminados               | IMPLEMENTADO PARCIALMENTE | `reviews/reviews.service.ts`, `reviews/reviews.config.ts`                                          | `t/payments-reviews.e2e`, `t/hardening.e2e`                           | Lógica probada con configuración de prueba; en la aplicación está deshabilitada (CU-44 contradice CU-45). |
 | RF-46 | Promedio y opiniones                             | IMPLEMENTADO Y VERIFICADO | `reviews/reviews.service.ts`                                                                       | `t/payments-reviews.e2e`                                              | —                                                                                                         |
-| RF-47 | Gestión y suspensión de trabajadores             | IMPLEMENTADO PARCIALMENTE | `worker-profile/worker-profile.service.ts`                                                         | `t/worker-profile.e2e`                                                | Sin búsqueda por nombre ni definición para el trabajo en curso (A1).                                      |
+| RF-47 | Gestión y suspensión de trabajadores             | IMPLEMENTADO Y VERIFICADO | `worker-profile/worker-profile.service.ts`                                                         | `t/worker-profile.e2e`, `worker-profile/worker-profile.service.spec.ts` | Búsqueda por nombre, apellido o correo (CU-47 paso 2). A1: el detalle muestra los pedidos activos y las ofertas vigentes antes de suspender; al suspender se retiran las ofertas y los trabajos acordados quedan detenidos hasta la reactivación o la cancelación del cliente. |
 | RF-48 | Categorías                                       | IMPLEMENTADO Y VERIFICADO | `catalogs/catalogs.service.ts`                                                                     | `t/catalogs.e2e`                                                      | Sin reactivación.                                                                                         |
 | RF-49 | Zonas                                            | IMPLEMENTADO Y VERIFICADO | `catalogs/catalogs.service.ts`, `worker-profile/worker-profile.service.ts`                         | `t/catalogs.e2e`, `t/zone-change-requests.e2e`                        | Sin reactivación.                                                                                         |
 | RF-50 | Supervisión de pedidos                           | IMPLEMENTADO PARCIALMENTE | `orders/orders.service.ts`, `timeline/timeline.service.ts`                                         | `t/orders.e2e`                                                        | El listado filtra solo por estado (no por categoría, zona ni fecha).                                      |
