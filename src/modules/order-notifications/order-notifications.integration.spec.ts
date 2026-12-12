@@ -23,6 +23,7 @@ describe('OrderNotificationsIntegration (RF-33)', () => {
   let createForRole: Fn;
   let findOrderSummary: Fn;
   let listNegotiationEvents: Fn;
+  let listOpenOfferWorkers: Fn;
   let lifecycle: OrderLifecycleRegistry;
   let workflow: WorkflowEventRegistry;
   let offerEvents: OfferEventRegistry;
@@ -38,13 +39,17 @@ describe('OrderNotificationsIntegration (RF-33)', () => {
       status: OrderStatus.EN_EJECUCION,
     });
     listNegotiationEvents = vi.fn().mockResolvedValue([]);
+    listOpenOfferWorkers = vi.fn().mockResolvedValue([]);
     lifecycle = new OrderLifecycleRegistry();
     workflow = new WorkflowEventRegistry();
     offerEvents = new OfferEventRegistry();
     integration = new OrderNotificationsIntegration(
       { create, createForRole } as unknown as NotificationsService,
       { findOrderSummary } as unknown as OrdersService,
-      { listNegotiationEvents } as unknown as OffersService,
+      {
+        listNegotiationEvents,
+        listOpenOfferWorkers,
+      } as unknown as OffersService,
       lifecycle,
       workflow,
       offerEvents,
@@ -330,16 +335,38 @@ describe('OrderNotificationsIntegration (RF-33)', () => {
       ]);
     });
 
-    it('otros eventos del pedido (EDITADO) no generan avisos', async () => {
-      await integration.onOrderEvent(
-        {
-          type: 'EDITADO',
-          orderId: ORDER,
-          revision: 2,
-          actor: { type: 'USUARIO', userId: CLIENT, role: RoleName.CLIENTE },
-        },
-        tx,
-      );
+    const edited = {
+      type: 'EDITADO' as const,
+      orderId: ORDER,
+      revision: 2,
+      actor: {
+        type: 'USUARIO' as const,
+        userId: CLIENT,
+        role: RoleName.CLIENTE,
+      },
+    };
+
+    it('RF-18: editar el pedido avisa a cada trabajador con una oferta vigente', async () => {
+      listOpenOfferWorkers.mockResolvedValue(['w-a', 'w-b']);
+
+      await integration.onOrderEvent(edited, tx);
+
+      expect(listOpenOfferWorkers).toHaveBeenCalledWith(tx, ORDER);
+      expect(sent()).toEqual([
+        { userId: 'w-a', type: 'PEDIDO_EDITADO' },
+        { userId: 'w-b', type: 'PEDIDO_EDITADO' },
+      ]);
+      expect(create.mock.calls[0][1]).toMatchObject({
+        title: 'Pedido modificado',
+        resource: { type: 'PEDIDO', id: ORDER },
+      });
+      expect(create.mock.calls[0][2]).toBe(tx);
+      // No consulta el pedido ni avisa al cliente que edito.
+      expect(findOrderSummary).not.toHaveBeenCalled();
+    });
+
+    it('RF-18: sin ofertas vigentes, editar no genera avisos', async () => {
+      await integration.onOrderEvent(edited, tx);
       expect(create).not.toHaveBeenCalled();
     });
   });
