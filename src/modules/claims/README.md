@@ -13,6 +13,7 @@ Reclamos del cliente y decisión del administrador (RF-37, RF-38). Depende de
 | `GET /claims/:claimId/images/:imageId?variant=full\|thumb` | cliente que reclamó o administrador | foto privada (`Cache-Control: private, no-store`) |
 | `GET /admin/claims?status=&priority=&situation=&assigneeId=&page=&limit=` | administrador | resumen paginado ordenado por prioridad, fecha límite y antigüedad. `situation`: PENDIENTE, VENCIDO o EN_PLAZO; `assigneeId`: UUID o `none` |
 | `GET /admin/claims/:claimId` | administrador | reclamo y fotos; el historial del pedido está en `GET /orders/admin/:id` y las constancias las expone PaymentsModule |
+| `GET /admin/claims/:claimId/history` | administrador | RN-7: historial leído de la bitácora, del más antiguo al más reciente: `[{ id, at, actor, changes }]`. `changes` solo trae lo que cambió: `priority`, `assignee` (con nombre), `dueAt` o `status`. 404 si el reclamo no existe |
 | `POST /admin/claims/:claimId/review` | administrador | ABIERTO → EN_REVISION (CU-38 A1) |
 | `POST /admin/claims/:claimId/decision` | administrador | `{ decision, justification }` obligatorios → reclamo RESUELTO y pedido CERRADO |
 | `GET /admin/claims/assignees` | administrador |administradores activos que pueden ser responsables |

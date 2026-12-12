@@ -23,6 +23,7 @@ import type { UploadedImageFile } from '../orders/images/order-image.processor.j
 import { OrderImageTooLargeFilter } from '../orders/order-image-too-large.filter.js';
 import type { PublicUser } from '../users/users.service.js';
 import type {
+  ClaimHistoryEntry,
   ClaimAssigneeView,
   ClaimPartyView,
   ClaimsSummaryView,
@@ -127,6 +128,15 @@ export class ClaimsController {
     @Param('claimId', ParseUUIDPipe) claimId: string,
   ): Promise<ClaimView> {
     return this.claims.getForAdmin(claimId);
+  }
+
+  // RN-7: historial de prioridad, responsable, fecha limite y estado.
+  @Get('admin/claims/:claimId/history')
+  @Auth(RoleName.ADMINISTRADOR)
+  history(
+    @Param('claimId', ParseUUIDPipe) claimId: string,
+  ): Promise<ClaimHistoryEntry[]> {
+    return this.claims.historyForAdmin(claimId);
   }
 
   // Prioridad, responsable y fecha limite (RN-2 a RN-5, RN-7).

@@ -39,6 +39,8 @@ import {
 } from './claim-images.service.js';
 import {
   ClaimAssigneeView,
+  ClaimHistoryEntry,
+  ClaimHistoryChange,
   ClaimPartyView,
   ClaimSummary,
   ClaimsSummaryView,
@@ -52,6 +54,7 @@ import {
   countByPriority,
   defaultDueAt,
   dueAtError,
+  historyChanges,
   isOverdue,
   situationWhere,
 } from './claims.rules.js';
@@ -442,6 +445,69 @@ export class ClaimsService {
       throw new NotFoundException('El reclamo no existe');
     }
     return toClaimView(claim, await dbClock(this.prisma));
+  }
+
+  /**
+   * RN-7: historial del reclamo (prioridad, responsable, fecha limite y
+   * estado), leido de la bitacora. Del mas antiguo al mas reciente. Los
+   * responsables se devuelven con su nombre, resueltos en una sola consulta.
+   */
+  async historyForAdmin(claimId: string): Promise<ClaimHistoryEntry[]> {
+    const exists = await this.prisma.claim.count({ where: { id: claimId } });
+    if (!exists) {
+      throw new NotFoundException('El reclamo no existe');
+    }
+
+    const logs = await this.prisma.adminAuditLog.findMany({
+      where: {
+        entityType: AuditEntityType.RECLAMO,
+        entityId: claimId,
+        action: { in: [AuditAction.EDICION, AuditAction.CAMBIO_ESTADO] },
+      },
+      select: {
+        id: true,
+        action: true,
+        details: true,
+        createdAt: true,
+        actor: ASSIGNEE_SELECT,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const entries = logs
+      .map((log) => ({ log, changes: historyChanges(log.action, log.details) }))
+      .filter(({ changes }) => changes.length > 0);
+
+    // Nombres de todos los responsables mencionados, en una sola consulta.
+    const ids = new Set<string>();
+    for (const { changes } of entries) {
+      for (const change of changes) {
+        if (change.field === 'assignedToId') {
+          if (change.from) ids.add(change.from);
+          if (change.to) ids.add(change.to);
+        }
+      }
+    }
+    const people = await this.prisma.user.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, firstName: true, lastName: true },
+    });
+    const byId = new Map(people.map((person) => [person.id, person]));
+    const personOf = (id: string | null): ClaimAssigneeView | null =>
+      id === null
+        ? null
+        : (byId.get(id) ?? { id, firstName: 'Usuario', lastName: 'desconocido' });
+
+    return entries.map(({ log, changes }) => ({
+      id: log.id,
+      at: log.createdAt,
+      actor: log.actor,
+      changes: changes.map(
+        (change): ClaimHistoryChange =>
+          change.field === 'assignedToId'
+            ? { field: 'assignee', from: personOf(change.from), to: personOf(change.to) }
+            : change,
+      ),
+    }));
   }
 
   /**

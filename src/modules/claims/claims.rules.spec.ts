@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ClaimPriority, ClaimStatus } from '../../generated/prisma/client.js';
 import {
+  historyChanges,
   assigneeToNotify,
   assignmentNotification,
   defaultDueAt,
@@ -49,6 +50,28 @@ describe('claims.rules', () => {
 describe('aviso al responsable (RN-9)', () => {
   const ADMIN = 'admin-que-asigna';
   const OTHER = 'otro-admin';
+
+  it('lista solo los campos que cambiaron en la bitacora (RN-7)', () => {
+    expect(
+      historyChanges('EDICION', {
+        orderId: 'o1',
+        before: { priority: 'MEDIA', assignedToId: null, dueAt: '2026-12-10T12:00:00.000Z' },
+        after: { priority: 'URGENTE', assignedToId: 'a1', dueAt: '2026-12-10T12:00:00.000Z' },
+      }),
+    ).toEqual([
+      { field: 'priority', from: 'MEDIA', to: 'URGENTE' },
+      { field: 'assignedToId', from: null, to: 'a1' },
+    ]);
+    expect(
+      historyChanges('CAMBIO_ESTADO', { fromStatus: 'ABIERTO', toStatus: 'EN_REVISION' }),
+    ).toEqual([{ field: 'status', from: 'ABIERTO', to: 'EN_REVISION' }]);
+  });
+
+  it('ignora registros con una forma inesperada (RN-7)', () => {
+    expect(historyChanges('EDICION', null)).toEqual([]);
+    expect(historyChanges('EDICION', { before: 'x' })).toEqual([]);
+    expect(historyChanges('CAMBIO_ESTADO', { fromStatus: 1 })).toEqual([]);
+  });
 
   it('avisa al nuevo responsable', () => {
     expect(assigneeToNotify(null, OTHER, ADMIN)).toBe(OTHER);
