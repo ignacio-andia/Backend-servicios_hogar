@@ -87,10 +87,11 @@ describe('AuthService', () => {
       expect(dto).not.toHaveProperty('password');
       expect(dto.passwordHash).not.toBe(PASSWORD);
       expect(await bcrypt.compare(PASSWORD, dto.passwordHash)).toBe(true);
-      expect(jwtService.signAsync).toHaveBeenCalledWith({
-        sub: USER_ID,
-        email: publicUser.email,
-      });
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        { sub: USER_ID, email: publicUser.email },
+        // RF-01: cada token tiene su propio `jti` para poder cerrarlo.
+        { jwtid: expect.stringMatching(/^[0-9a-f-]{36}$/) },
+      );
       expect(result).toEqual({
         accessToken: 'token',
         tokenType: 'Bearer',

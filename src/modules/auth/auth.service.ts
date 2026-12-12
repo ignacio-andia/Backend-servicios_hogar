@@ -85,7 +85,10 @@ export class AuthService {
   private async buildResponse(user: PublicUser): Promise<AuthResponse> {
     const payload: JwtPayload = { sub: user.id, email: user.email };
     return {
-      accessToken: await this.jwtService.signAsync(payload),
+      // RF-01: cada inicio de sesion tiene su propio `jti` para poder cerrarlo.
+      accessToken: await this.jwtService.signAsync(payload, {
+        jwtid: randomUUID(),
+      }),
       tokenType: 'Bearer',
       user,
     };

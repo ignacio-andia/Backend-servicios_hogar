@@ -45,6 +45,7 @@ model User {
   ordersAsWorker       Order[]                      @relation("OrderAssignedWorker")
   orderStatusChanges   OrderStatusHistory[]
   notifications        Notification[]
+  revokedTokens        RevokedToken[]
   offersAsWorker       Offer[]                      @relation("OfferWorker")
   offerEvents          OfferEvent[]                 @relation("OfferEventActor")
   /// Pagos, constancias y calificaciones (PaymentsModule / ReviewsModule, Persona B):
@@ -1206,4 +1207,22 @@ model WorkerRecommendationItem {
   @@index([workerId])
   @@index([openOfferId])
   @@map("worker_recommendation_items")
+}
+
+/// RF-01 (CU-01 A3): tokens cerrados con «Cerrar sesión». El JWT sigue siendo
+/// valido por firma hasta que vence, asi que el servidor lo rechaza si su `jti`
+/// esta aqui. Las filas vencidas se borran al cerrar otra sesion.
+model RevokedToken {
+  /// `jti` del JWT (UUID aleatorio de cada inicio de sesion).
+  jti       String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// Vencimiento del token (`exp`): despues ya no hace falta recordarlo.
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime @default(now()) @map("revoked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("revoked_tokens")
 }

@@ -80,12 +80,17 @@ describe('AuthModule (e2e)', () => {
         sub: userId,
         email: email('juan'),
       });
+      // RF-01: `jti` aleatorio para poder cerrar la sesión en el servidor.
       expect(Object.keys(jwt.decode(accessToken)).sort()).toEqual([
         'email',
         'exp',
         'iat',
+        'jti',
         'sub',
       ]);
+      expect(jwt.decode(accessToken).jti).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
     });
 
     it('almacena la contraseña como hash bcrypt', async () => {
@@ -220,6 +225,70 @@ describe('AuthModule (e2e)', () => {
         await me(res.body.accessToken).expect(401);
       },
     );
+  });
+
+  describe('POST /api/auth/logout (RF-01, CU-01 A3)', () => {
+    const login = async () =>
+      (
+        await http()
+          .post('/api/auth/login')
+          .send({ email: email('juan'), password: PASSWORD })
+          .expect(200)
+      ).body.accessToken as string;
+    const logout = (token?: string) => {
+      const req = http().post('/api/auth/logout');
+      return token ? req.set('Authorization', `Bearer ${token}`) : req;
+    };
+
+    it('cierra la sesión: el mismo token deja de servir aunque no haya vencido', async () => {
+      const token = await login();
+      await me(token).expect(200);
+
+      await logout(token).expect(204);
+
+      await me(token).expect(401);
+      await logout(token).expect(401);
+      const { jti, exp } = jwt.decode(token);
+      const row = await prisma.revokedToken.findUnique({ where: { jti } });
+      expect(row).toMatchObject({ userId });
+      expect(row!.expiresAt.getTime()).toBe(exp * 1000);
+    });
+
+    it('solo cierra el token usado: otra sesión de la misma cuenta sigue abierta', async () => {
+      const phone = await login();
+      const laptop = await login();
+      expect(jwt.decode(phone).jti).not.toBe(jwt.decode(laptop).jti);
+
+      await logout(phone).expect(204);
+
+      await me(phone).expect(401);
+      await me(laptop).expect(200);
+    });
+
+    it('un token sin jti (anterior al cambio) responde 204 y sigue hasta vencer', async () => {
+      const old = jwt.sign({ sub: userId, email: email('juan') });
+
+      await logout(old).expect(204);
+      await me(old).expect(200);
+    });
+
+    it('exige un token válido (401)', async () => {
+      await logout().expect(401);
+      await logout('no-es-un-jwt').expect(401);
+    });
+
+    it('borra los tokens cerrados que ya vencieron', async () => {
+      const expired = randomUUID();
+      await prisma.revokedToken.create({
+        data: { jti: expired, userId, expiresAt: new Date(Date.now() - 1000) },
+      });
+
+      await logout(await login()).expect(204);
+
+      expect(
+        await prisma.revokedToken.findUnique({ where: { jti: expired } }),
+      ).toBeNull();
+    });
   });
 
   describe('GET /api/auth/me', () => {
