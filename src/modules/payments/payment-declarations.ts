@@ -17,11 +17,12 @@ export interface DeclarationFact {
 }
 
 /**
- * Comparacion INFORMATIVA de las declaraciones. No es una regla de
- * conciliacion ni habilita por si misma ningun cambio de estado: las reglas de
- * pagos parciales y diferencias estan pendientes de definicion (la
- * confirmacion del anticipo la decide payments.policy.ts). Los nombres evitan
- * "conciliado" a proposito.
+ * Comparacion de las declaraciones. MONTOS_COINCIDEN es un pago conciliado
+ * (RF-42 criterio 2): las dos partes declararon el mismo monto. Un metodo
+ * distinto se informa aparte y no impide la conciliacion; una diferencia de
+ * monto queda para revision del administrador (RF-42 A1). Ninguna comparacion
+ * cambia el estado del pedido: la confirmacion del anticipo la decide
+ * payments.policy.ts, y las reglas de pagos parciales siguen pendientes.
  */
 export type DeclarationComparison =
   | 'SIN_DECLARACIONES'
@@ -38,6 +39,8 @@ export interface DeclarationSummary {
   difference: Prisma.Decimal | null;
   /** Solo si ambas declararon; informativo. */
   methodsMatch: boolean | null;
+  /** RF-42: ambas partes declararon el mismo monto. */
+  reconciled: boolean;
 }
 
 /**
@@ -68,6 +71,7 @@ export function summarizeDeclarations(
       workerAmount,
       difference: null,
       methodsMatch: null,
+      reconciled: false,
     };
   }
   if (client && !worker) {
@@ -77,6 +81,7 @@ export function summarizeDeclarations(
       workerAmount,
       difference: null,
       methodsMatch: null,
+      reconciled: false,
     };
   }
   if (worker && !client) {
@@ -86,6 +91,7 @@ export function summarizeDeclarations(
       workerAmount,
       difference: null,
       methodsMatch: null,
+      reconciled: false,
     };
   }
   const difference = workerAmount!.minus(clientAmount!);
@@ -95,5 +101,6 @@ export function summarizeDeclarations(
     workerAmount,
     difference,
     methodsMatch: client!.method === worker!.method,
+    reconciled: difference.isZero(),
   };
 }
