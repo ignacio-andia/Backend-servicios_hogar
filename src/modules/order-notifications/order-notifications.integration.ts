@@ -94,10 +94,11 @@ export class OrderNotificationsIntegration implements OnModuleInit {
     });
   }
 
-  // --- Pedido: cancelacion y vencimiento -------------------------------------
+  // --- Pedido: edicion, cancelacion y vencimiento ----------------------------
 
   async onOrderEvent(event: OrderLifecycleEvent, tx: Db): Promise<void> {
-    if (event.type !== 'CANCELADO' && event.type !== 'VENCIDO') {
+    if (event.type === 'EDITADO') {
+      await this.onOrderEdited(event, tx);
       return;
     }
     const order = await this.orders.findOrderSummary(tx, event.orderId);
@@ -147,6 +148,33 @@ export class OrderNotificationsIntegration implements OnModuleInit {
       ],
     ];
     await this.send(tx, recipients, actorId);
+  }
+
+  /**
+   * RF-18 criterio 1 (CU-18 paso 3): al editar un pedido sin acuerdo (datos o
+   * fotos), avisa a los trabajadores con una oferta vigente. Las ofertas no
+   * cambian: el trabajador revisa el pedido y decide si sigue negociando.
+   */
+  private async onOrderEdited(
+    event: Extract<OrderLifecycleEvent, { type: 'EDITADO' }>,
+    tx: Db,
+  ): Promise<void> {
+    const workers = await this.offers.listOpenOfferWorkers(tx, event.orderId);
+    const resource = pedido(event.orderId);
+    await this.send(
+      tx,
+      workers.map((workerId): [string, NewNotification] => [
+        workerId,
+        {
+          type: NotificationType.PEDIDO_EDITADO,
+          title: 'Pedido modificado',
+          message:
+            'El cliente modificó un pedido en el que tienes una oferta vigente. Revisa los cambios antes de seguir negociando.',
+          resource,
+        },
+      ]),
+      event.actor.type === 'USUARIO' ? event.actor.userId : null,
+    );
   }
 
   /** Trabajadores cuya oferta seguia abierta cuando ocurrio el evento del pedido. */

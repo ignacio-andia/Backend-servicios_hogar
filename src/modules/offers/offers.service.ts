@@ -601,6 +601,25 @@ export class OffersService {
   }
 
   /**
+   * RF-18 (CU-18 paso 3): trabajadores con una oferta abierta en el pedido
+   * (VIGENTE y sin vencer, con el reloj de la BD), para avisarles que el
+   * cliente lo modifico. Solo lectura; no cambia las ofertas.
+   */
+  async listOpenOfferWorkers(
+    db: Prisma.TransactionClient,
+    orderId: string,
+  ): Promise<string[]> {
+    const now = await dbNow(db);
+    const offers = await db.offer.findMany({
+      where: { orderId, status: OfferStatus.VIGENTE, expiresAt: { gt: now } },
+      select: { workerId: true },
+      distinct: ['workerId'],
+      orderBy: { workerId: 'asc' },
+    });
+    return offers.map((offer) => offer.workerId);
+  }
+
+  /**
    * Consulta publica de solo lectura para la agenda (RF-30): horario de las
    * ofertas ACEPTADAS del trabajador en los pedidos indicados.
    */
