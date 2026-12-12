@@ -15,8 +15,8 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 
 | Estado                       | RF (56) | RNF (10) |
 | ---------------------------- | ------- | -------- |
-| IMPLEMENTADO Y VERIFICADO    | 41      | 3        |
-| IMPLEMENTADO PARCIALMENTE    | 13      | 3        |
+| IMPLEMENTADO Y VERIFICADO    | 42      | 3        |
+| IMPLEMENTADO PARCIALMENTE    | 12      | 3        |
 | PENDIENTE                    | 2       | 0        |
 | NO APLICA / FUERA DE ALCANCE | 0       | 4        |
 
@@ -41,7 +41,7 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 | RF-15 | Varios pedidos activos                           | IMPLEMENTADO Y VERIFICADO | `orders/orders.service.ts`                                                                         | `t/orders.e2e`                                                        | Se admiten varios de la misma categoría con aviso (decisión v1.0 §3, CU-15 A1).                           |
 | RF-16 | Búsqueda de trabajadores                         | IMPLEMENTADO Y VERIFICADO | `worker-profile/worker-profile.service.ts`, `reviews/reviews.service.ts`                           | `t/hardening.e2e`                                                     | —                                                                                                         |
 | RF-17 | Visibilidad del pedido                           | IMPLEMENTADO Y VERIFICADO | `orders/order-visibility.service.ts`                                                               | `t/orders.e2e`, `t/rf13-zone-change.e2e`                              | —                                                                                                         |
-| RF-18 | Edición y cancelación sin acuerdo                | IMPLEMENTADO PARCIALMENTE | `orders/orders.service.ts`                                                                         | `t/orders.e2e`, `t/offers.e2e`                                        | Editar no avisa a quienes ofertaron (criterio 1; qué cambios avisan está pendiente, v1.0 §7.2).           |
+| RF-18 | Edición y cancelación sin acuerdo                | IMPLEMENTADO Y VERIFICADO | `orders/orders.service.ts`, `order-notifications/order-notifications.integration.ts`               | `t/orders.e2e`, `t/offers.e2e`, `t/payments-reviews.e2e`              | Editar (datos o fotos) avisa a quienes tienen una oferta vigente (`PEDIDO_EDITADO`, criterio 1); con acuerdo no se edita (criterio 2). |
 | RF-19 | Envío de una oferta                              | IMPLEMENTADO Y VERIFICADO | `offers/offers.service.ts`                                                                         | `t/offers.e2e`                                                        | El cruce de horario se valida al aceptar.                                                                 |
 | RF-20 | Aceptar, rechazar o contraofertar                | IMPLEMENTADO PARCIALMENTE | `offers/offers.service.ts`                                                                         | `t/offers.e2e`                                                        | No existe el estado «Sin acuerdo»: el pedido vuelve a Publicado (decisión del equipo; criterio 2).        |
 | RF-21 | Historial de la negociación                      | IMPLEMENTADO Y VERIFICADO | `offers/offers.service.ts`, `timeline/timeline.service.ts`                                         | `t/offers.e2e`, `t/payments-reviews.e2e`                              | —                                                                                                         |

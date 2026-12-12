@@ -207,6 +207,7 @@ Quien provoca el hecho no recibe su propio aviso en los de pedido y ofertas.
 | `OFERTA_RETIRADA`                                                                               | El cliente                                                    | `OFERTA`       |
 | `OFERTA_VENCIDA`                                                                                | Cliente y trabajador                                          | `OFERTA`       |
 | `PEDIDO_CANCELADO`, `PEDIDO_VENCIDO`                                                            | El cliente, los trabajadores con oferta abierta y el asignado | `PEDIDO`       |
+| `PEDIDO_EDITADO` (RF-18)                                                                        | Los trabajadores con una oferta vigente en el pedido          | `PEDIDO`       |
 | `VISITA_REGISTRADA`, `TRABAJO_INICIADO`, `PRESUPUESTO_ADICIONAL_PROPUESTO`, `TRABAJO_TERMINADO` | El cliente                                                    | `PEDIDO`       |
 | `PRESUPUESTO_ADICIONAL_ACEPTADO`, `PRESUPUESTO_ADICIONAL_RECHAZADO`                             | El trabajador; el cliente si respondió el trabajador          | `PEDIDO`       |
 | `PRESUPUESTO_ADICIONAL_CONTRAOFERTA` (CU-27 A1)                                                 | La otra parte                                                 | `PEDIDO`       |

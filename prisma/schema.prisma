@@ -680,6 +680,8 @@ enum NotificationType {
   /// Pedido cancelado o vencido (RF-33, RF-34).
   PEDIDO_CANCELADO
   PEDIDO_VENCIDO
+  /// Para el trabajador con una oferta vigente: el cliente modifico el pedido (RF-18).
+  PEDIDO_EDITADO
   /// Ciclo de vida del trabajo (ServiceWorkflowModule / ClaimsModule).
   VISITA_REGISTRADA
   TRABAJO_INICIADO

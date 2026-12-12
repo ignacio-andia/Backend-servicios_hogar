@@ -1708,6 +1708,78 @@ describe('Pagos, calificaciones, seguimiento, avisos y agenda (RF-29 a RF-33, RF
 
   // ---------------------------------------------------------------------
   describe('Avisos internos de eventos reales (RF-33)', () => {
+    it('RF-18: al editar el pedido avisa solo a quienes tienen una oferta vigente', async () => {
+      const orderId = await createOrder();
+      await post(
+        worker,
+        `/offers/orders/${orderId}`,
+        offerBody(nextSlot()),
+      ).expect(201);
+      const withdrawn = await post(
+        worker2,
+        `/offers/orders/${orderId}`,
+        offerBody(nextSlot()),
+      ).expect(201);
+      await post(
+        worker2,
+        `/offers/${withdrawn.body.id as string}/withdraw`,
+      ).expect(200);
+      const editedNotices = () =>
+        prisma.notification.findMany({
+          where: { type: 'PEDIDO_EDITADO', resourceId: orderId },
+          select: { userId: true, title: true, resourceType: true },
+          orderBy: { createdAt: 'asc' },
+        });
+
+      await patch(client, `/orders/me/${orderId}`, {
+        description: 'Fuga de agua debajo del lavaplatos y en la llave de paso',
+      }).expect(200);
+      expect(await editedNotices()).toEqual([
+        {
+          userId: worker.id,
+          title: 'Pedido modificado',
+          resourceType: 'PEDIDO',
+        },
+      ]);
+
+      // Sin cambios reales no sube la revision ni avisa.
+      await patch(client, `/orders/me/${orderId}`, {
+        description: 'Fuga de agua debajo del lavaplatos y en la llave de paso',
+      }).expect(200);
+      expect(await editedNotices()).toHaveLength(1);
+
+      // Cambiar las fotos tambien es editar el pedido.
+      await http()
+        .post(`/api/orders/me/${orderId}/images`)
+        .set('Authorization', auth(client))
+        .attach('image', jpeg, { filename: 'otra.jpg' })
+        .expect(201);
+      expect((await editedNotices()).map((row) => row.userId)).toEqual([
+        worker.id,
+        worker.id,
+      ]);
+      // Las ofertas no cambian.
+      const offers = await prisma.offer.findMany({
+        where: { orderId },
+        select: { workerId: true, status: true },
+      });
+      expect(offers.find((offer) => offer.workerId === worker.id)?.status).toBe(
+        'VIGENTE',
+      );
+    });
+
+    it('RF-18: un pedido sin ofertas se edita sin avisos', async () => {
+      const orderId = await createOrder();
+      await patch(client, `/orders/me/${orderId}`, {
+        budgetAmount: '180.00',
+      }).expect(200);
+      expect(
+        await prisma.notification.count({
+          where: { type: 'PEDIDO_EDITADO', resourceId: orderId },
+        }),
+      ).toBe(0);
+    });
+
     it('al cancelar el trabajo no avisa a quien perdio la oferta al aceptarse otra', async () => {
       const orderId = await createOrder();
       const winner = await post(
