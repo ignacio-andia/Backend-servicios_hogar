@@ -16,6 +16,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OrdersService, lockOrder } from '../orders/orders.service.js';
 import { WorkflowQueryService } from '../service-workflow/workflow-query.service.js';
+import { CONFIRMED_NO_SHOW_MEASURES } from '../service-workflow/no-show.rules.js';
 import { WorkerProfileService } from '../worker-profile/worker-profile.service.js';
 import { CreateReviewDto } from './dto/create-review.dto.js';
 import type { ListAdminReviewsQueryDto } from './dto/review-queries.dto.js';
@@ -311,13 +312,19 @@ export class ReviewsService {
       },
       select: { targetId: true, rating: true },
     });
+       const noShows = await this.confirmedNoShows(
+      data.map((worker) => worker.workerId),
+    );
     const results = data.map((worker) => ({
       ...worker,
-      rating: summarizeRatings(
-        reviews
-          .filter((review) => review.targetId === worker.workerId)
-          .map((review) => ({ rating: review.rating, hidden: false })),
-      ),
+      rating: {
+        ...summarizeRatings(
+          reviews
+            .filter((review) => review.targetId === worker.workerId)
+            .map((review) => ({ rating: review.rating, hidden: false })),
+        ),
+        confirmedNoShows: noShows.get(worker.workerId) ?? 0,
+      },
     }));
     return {
       ...paginated(results, page, limit, total),
@@ -328,14 +335,16 @@ export class ReviewsService {
   /** Perfil publico, promedio y opiniones recientes de un trabajador aprobado. */
   async getPublicProfile(workerId: string): Promise<PublicWorkerProfileView> {
     const profile = await this.workerProfiles.getPublicProfile(workerId);
-    const [rating, recent] = await Promise.all([
+    const [rating, recent, noShows] = await Promise.all([
       this.ratingSummary(this.prisma, workerId),
       this.listPublicOpinions(workerId, 1, RECENT_OPINIONS),
+      this.confirmedNoShows([workerId]),
     ]);
     return {
       profile,
       rating: {
         ...rating,
+        confirmedNoShows: noShows.get(workerId) ?? 0,
         message:
           rating.count === 0
             ? 'Este trabajador aún no tiene calificaciones.'
@@ -385,6 +394,31 @@ export class ReviewsService {
       page,
       limit,
       total,
+    );
+  }
+
+  /**
+   * RF-36 criterio 2: inasistencias confirmadas (advertencia o suspension)
+   * de cada trabajador, en una sola consulta para toda la pagina.
+   */
+  private async confirmedNoShows(
+    workerIds: string[],
+  ): Promise<Map<string, number>> {
+    if (workerIds.length === 0) {
+      return new Map();
+    }
+    const groups = await this.prisma.order.groupBy({
+      by: ['assignedWorkerId'],
+      where: {
+        assignedWorkerId: { in: workerIds },
+        noShowReport: {
+          is: { measure: { in: [...CONFIRMED_NO_SHOW_MEASURES] } },
+        },
+      },
+      _count: { _all: true },
+    });
+    return new Map(
+      groups.map((group) => [group.assignedWorkerId ?? '', group._count._all]),
     );
   }
 
