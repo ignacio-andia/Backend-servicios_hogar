@@ -15,8 +15,8 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 
 | Estado                       | RF (56) | RNF (10) |
 | ---------------------------- | ------- | -------- |
-| IMPLEMENTADO Y VERIFICADO    | 38      | 3        |
-| IMPLEMENTADO PARCIALMENTE    | 16      | 3        |
+| IMPLEMENTADO Y VERIFICADO    | 39      | 3        |
+| IMPLEMENTADO PARCIALMENTE    | 15      | 3        |
 | PENDIENTE                    | 2       | 0        |
 | NO APLICA / FUERA DE ALCANCE | 0       | 4        |
 
@@ -24,7 +24,7 @@ Rutas: sin prefijo, relativas a `src/modules/`; `t/`, a `test/`.
 
 | ID    | Requerimiento                                    | Estado                    | Código                                                                                             | Pruebas                                                               | Observación                                                                                               |
 | ----- | ------------------------------------------------ | ------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| RF-01 | Registro, inicio y cierre de sesión              | IMPLEMENTADO PARCIALMENTE | `auth/auth.service.ts`, `auth/rate-limit/auth-rate-limiter.ts`                                     | `t/auth.e2e`, `t/hardening.e2e`                                       | No hay cierre de sesión en el servidor ni revocación de tokens.                                           |
+| RF-01 | Registro, inicio y cierre de sesión              | IMPLEMENTADO Y VERIFICADO | `auth/auth.service.ts`, `auth/token-revocation.service.ts`, `auth/rate-limit/auth-rate-limiter.ts` | `t/auth.e2e`, `t/hardening.e2e`                                       | Cerrar sesión invalida el token en el servidor (`POST /api/auth/logout`, tabla `revoked_tokens`). |
 | RF-02 | Cambio de rol de trabajador a cliente            | IMPLEMENTADO Y VERIFICADO | `worker-profile/worker-profile.service.ts`                                                         | `t/worker-profile.e2e`, `t/orders.e2e`                                | Una cuenta con varios roles; el selector es del frontend. RN-14 impide tomar el pedido propio.            |
 | RF-03 | Funciones de trabajador solo con perfil aprobado | IMPLEMENTADO Y VERIFICADO | `worker-profile/approved-worker.guard.ts`                                                          | `t/worker-profile.e2e`, `t/hardening.e2e`                             | Incluye el acceso a pedidos asignados de un suspendido.                                                   |
 | RF-04 | Creación interna de administradores              | IMPLEMENTADO PARCIALMENTE | `src/cli/create-first-admin.ts`                                                                    | `t/first-admin.e2e`                                                   | Solo el primer administrador por comando. Falta crear los siguientes y registrarlo en bitácora (CU-04).   |

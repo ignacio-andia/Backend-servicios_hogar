@@ -7,11 +7,11 @@
 | Obtener el token                             | `POST /api/auth/register` (201) o `POST /api/auth/login` (200) → `AuthResponse.accessToken`                                                           |
 | Enviar el token                              | Header `Authorization: Bearer <accessToken>` (`ExtractJwt.fromAuthHeaderAsBearerToken`)                                                               |
 | Algoritmo                                    | HS256                                                                                                                                                 |
-| Payload                                      | `{ sub: userId, email, iat, exp }`. **No incluye roles ni estado**                                                                                    |
+| Payload                                      | `{ sub: userId, email, jti, iat, exp }`. `jti` es un UUID aleatorio por inicio de sesión (RF-01). **No incluye roles ni estado**                                                                                    |
 | Expiración                                   | `JWT_EXPIRES_IN` (por defecto `1h`; `.env.example` también usa `1h`). Un token vencido responde 401                                                   |
-| Validación por petición                      | `JwtStrategy.validate` carga el usuario **desde la BD** en cada petición. Si la cuenta no existe o no está `ACTIVO`, responde 401 `"Sesión inválida"` |
+| Validación por petición                      | `JwtStrategy.validate` rechaza el token si su `jti` fue cerrado (tabla `revoked_tokens`) y carga el usuario **desde la BD** en cada petición. Si la sesión fue cerrada, la cuenta no existe o no está `ACTIVO`, responde 401 `"Sesión inválida"` |
 | Usuario actual                               | `GET /api/auth/me` → `PublicUser`, con `roles` y `status` actualizados                                                                                |
-| Cierre de sesión                             | **No hay endpoint**: el cliente descarta el token. El token sigue siendo válido hasta `exp`                                                           |
+| Cierre de sesión                             | `POST /api/auth/logout` (#134, 204): el servidor guarda el `jti` hasta `exp` y ese token deja de servir. Solo cierra el token usado. El cliente además descarta el token                                                           |
 | Refresh, cambio o recuperación de contraseña | **No existen**                                                                                                                                        |
 | Cookies                                      | No se usan. CORS no habilita credenciales                                                                                                             |
 
@@ -20,6 +20,7 @@
 - Los roles están en `user.roles` (de `AuthResponse` o de `/auth/me`), no en el JWT.
 - Un cambio de rol (por ejemplo, crear el perfil de trabajador otorga `TRABAJADOR`) no requiere un token nuevo: la siguiente petición ya lo reconoce. Basta con volver a pedir `/auth/me` para actualizar la copia local.
 - Si un administrador suspende o desactiva la cuenta, el token vigente pasa a responder 401: el interceptor debe cerrar la sesión.
+- Al pulsar «Cerrar sesión», llamar a `POST /api/auth/logout` con el token y descartarlo después, aunque la llamada falle (sin red, token ya vencido): la sesión local se cierra igual.
 - **Almacenamiento:** las cookies httpOnly no son viables con el backend actual. La opción compatible es mantener el token en memoria (signal) y en `sessionStorage` (o `localStorage` si se quiere persistir), protegiéndose contra XSS.
 
 ## Mecanismos de autorización (código)

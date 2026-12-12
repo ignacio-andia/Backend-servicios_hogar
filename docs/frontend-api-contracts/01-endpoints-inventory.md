@@ -3,11 +3,11 @@
 Solo se listan endpoints que **existen en el código**. Lo que no aparece aquí no existe: ver [09](09-gaps-and-pending-contracts.md).
 
 - Base: `http://localhost:3000/api`. Todas las rutas siguientes incluyen el prefijo `/api`.
-- Total: **133 endpoints**, las mismas rutas que declaran los controllers. Los números siguen el orden en que se documentaron. Detalle: #82 a #116 y #120 en [10](10-sprint1-endpoints.md); #117 a #119 y #122 en [11](11-worker-recommendations.md); #123 y #124 en el README del módulo de reclamos; #126 a #129 en [12](12-negotiation.md); #121 y #125 en esta página; #130 a #133 (foto del perfil, RF-11) en esta página.
+- Total: **134 endpoints**, las mismas rutas que declaran los controllers. Los números siguen el orden en que se documentaron. Detalle: #82 a #116 y #120 en [10](10-sprint1-endpoints.md); #117 a #119 y #122 en [11](11-worker-recommendations.md); #123 y #124 en el README del módulo de reclamos; #126 a #129 en [12](12-negotiation.md); #121 y #125 en esta página; #130 a #133 (foto del perfil, RF-11) y #134 (cierre de sesión, RF-01) en esta página.
 
 | Módulo                | Endpoints |
 | --------------------- | --------- |
-| AuthModule            | 4         |
+| AuthModule            | 5         |
 | UsersModule           | 4         |
 | CatalogsModule        | 14        |
 | AuditModule           | 1         |
@@ -48,8 +48,9 @@ Solo se listan endpoints que **existen en el código**. Lo que no aparece aquí 
 | 1   | POST   | `/api/auth/register` | ✅     | Público | —              | `RegisterDto` (JSON) | `AuthResponse` | 201, 400, 409, 429      | 409 `"El correo electrónico ya está registrado"`; 429 `"Demasiados registros desde su conexión. Espere antes de volver a intentarlo."` con cabecera `Retry-After` (20 intentos por IP cada 60 min)                                                   |
 | 2   | POST   | `/api/auth/login`    | ✅     | Público | —              | `LoginDto` (JSON)    | `AuthResponse` | 200, 400, 401, 403, 429 | 401 `"Credenciales inválidas"`; 403 `"La cuenta no está activa"`; 429 `"Demasiados intentos de inicio de sesión. Espere unos minutos antes de volver a intentarlo."` con cabecera `Retry-After` (5 fallos por correo e IP, o 30 por IP, cada 15 min) |
 | 3   | GET    | `/api/auth/me`       | ✅     | JWT     | —              | —                    | `PublicUser`   | 200, 401                | —                                                                                                                                                                                                                                                    |
+| 134 | POST   | `/api/auth/logout`   | ✅     | JWT     | —              | —                    | — (204)        | 204, 401                | RF-01 (CU-01 A3): cierra en el servidor el token de la petición; desde ese momento ese token responde 401 aunque no haya vencido. Las sesiones de otros dispositivos siguen abiertas. Un token emitido antes del cambio (sin `jti`) no se puede cerrar: vence solo |
 
-No existen: logout, refresh token, cambio de contraseña ni recuperación de contraseña.
+No existen: refresh token, cambio de contraseña ni recuperación de contraseña.
 
 ## UsersModule (`/api/users`)
 
