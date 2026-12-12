@@ -80,6 +80,7 @@ const PROFILE_SELECT = {
   submittedAt: true,
   createdAt: true,
   updatedAt: true,
+  photoUpdatedAt: true,
   specialties: { select: { categoryId: true } },
   schedules: {
     select: {
@@ -126,7 +127,14 @@ export interface ScheduleView {
   isActive: boolean;
 }
 
-/** Datos publicos del trabajador (RF-46). Sin contacto ni datos de verificacion. */
+/** Horario de atencion activo, tal como lo ve el publico. No es una reserva. */
+export interface PublicWorkerSchedule {
+  dayOfWeek: WeekDay;
+  startTime: string;
+  endTime: string;
+}
+
+/** Datos publicos del trabajador (RF-11, RF-46). Sin contacto ni datos de verificacion. */
 export interface PublicWorkerProfile {
   workerId: string;
   firstName: string;
@@ -135,12 +143,33 @@ export interface PublicWorkerProfile {
   description: string | null;
   zone: CatalogRef | null;
   specialties: CatalogRef[];
+  /** RF-11 (CU-11 paso 3): horarios de atencion activos, por dia y hora. */
+  schedules: PublicWorkerSchedule[];
+  /**
+   * RF-11: fecha de la foto vigente (null sin foto). La foto se pide a
+   * `GET /api/workers/:workerId/photo`; la fecha sirve para refrescarla.
+   */
+  photoUpdatedAt: Date | null;
 }
 
-/** Resultado de la busqueda de trabajadores (RF-16, CU-16 paso 4). */
-export interface SearchableWorker extends PublicWorkerProfile {
-  /** Horarios de atencion activos. No son reservas. */
-  schedules: { dayOfWeek: WeekDay; startTime: string; endTime: string }[];
+/** Resultado de la busqueda de trabajadores (RF-16, CU-16 paso 4): los datos del perfil publico. */
+export type SearchableWorker = PublicWorkerProfile;
+
+/** Horarios activos del perfil publico, ordenados por dia y hora de inicio. */
+const PUBLIC_SCHEDULES_SELECT = {
+  where: { isActive: true },
+  select: { dayOfWeek: true, startMinutes: true, endMinutes: true },
+  orderBy: [{ dayOfWeek: 'asc' }, { startMinutes: 'asc' }],
+} satisfies Prisma.WorkerProfile$schedulesArgs;
+
+function toPublicSchedules(
+  rows: { dayOfWeek: WeekDay; startMinutes: number; endMinutes: number }[],
+): PublicWorkerSchedule[] {
+  return rows.map((row) => ({
+    dayOfWeek: row.dayOfWeek,
+    startTime: toTime(row.startMinutes),
+    endTime: toTime(row.endMinutes),
+  }));
 }
 
 /** Candidato a la recomendacion de trabajadores de un pedido. */
@@ -174,6 +203,8 @@ export interface WorkerProfileView {
   schedules: ScheduleView[];
   /** Lo que falta para poder enviar el perfil a revision (CU-06 A1). */
   pendingRequirements: PendingRequirement[];
+  /** RF-11: fecha de la foto vigente; null si no tiene foto. */
+  photoUpdatedAt: Date | null;
   canEdit: boolean;
   canSubmit: boolean;
 }
@@ -819,11 +850,8 @@ export class WorkerProfileService {
           yearsOfExperience: true,
           description: true,
           specialties: { select: { categoryId: true } },
-          schedules: {
-            where: { isActive: true },
-            select: { dayOfWeek: true, startMinutes: true, endMinutes: true },
-            orderBy: [{ dayOfWeek: 'asc' }, { startMinutes: 'asc' }],
-          },
+          schedules: PUBLIC_SCHEDULES_SELECT,
+          photoUpdatedAt: true,
           user: { select: { firstName: true, lastName: true } },
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -849,11 +877,8 @@ export class WorkerProfileService {
         specialties: profile.specialties.flatMap(
           (item) => refs.get(item.categoryId) ?? [],
         ),
-        schedules: profile.schedules.map((row) => ({
-          dayOfWeek: row.dayOfWeek,
-          startTime: toTime(row.startMinutes),
-          endTime: toTime(row.endMinutes),
-        })),
+        schedules: toPublicSchedules(profile.schedules),
+        photoUpdatedAt: profile.photoUpdatedAt,
       })),
       total,
     };
@@ -907,12 +932,13 @@ export class WorkerProfileService {
   }
 
   /**
-   * Perfil PUBLICO de un trabajador (RF-46): solo perfiles APROBADOS de cuentas
-   * activas con rol de trabajador. Expone unicamente nombre, experiencia,
-   * descripcion, zona y especialidades: nunca correo, telefono, documentos,
-   * horarios, estado de verificacion ni historial. Cualquier otro caso (no
-   * existe, no esta aprobado, suspendido, cuenta inactiva) responde 404 sin
-   * distinguirlos.
+   * Perfil PUBLICO de un trabajador (RF-11, RF-46): solo perfiles APROBADOS de
+   * cuentas activas con rol de trabajador. Expone unicamente nombre,
+   * experiencia, descripcion, zona, especialidades y horarios de atencion
+   * activos (CU-11 paso 3; ya se mostraban en la busqueda, RF-16): nunca
+   * correo, telefono, documentos, estado de verificacion ni historial.
+   * Cualquier otro caso (no existe, no esta aprobado, suspendido, cuenta
+   * inactiva) responde 404 sin distinguirlos.
    */
   async getPublicProfile(workerUserId: string): Promise<PublicWorkerProfile> {
     const profile = await this.prisma.workerProfile.findFirst({
@@ -930,6 +956,8 @@ export class WorkerProfileService {
         description: true,
         zoneId: true,
         specialties: { select: { categoryId: true } },
+        schedules: PUBLIC_SCHEDULES_SELECT,
+        photoUpdatedAt: true,
         user: { select: { firstName: true, lastName: true } },
       },
     });
@@ -951,6 +979,8 @@ export class WorkerProfileService {
       description: profile.description,
       zone: zones.length > 0 ? toRef(zones[0]) : null,
       specialties: categories.map(toRef),
+      schedules: toPublicSchedules(profile.schedules),
+      photoUpdatedAt: profile.photoUpdatedAt ?? null,
     };
   }
 
@@ -1487,6 +1517,7 @@ export class WorkerProfileService {
       specialties: categories.map(toRef),
       schedules,
       pendingRequirements,
+      photoUpdatedAt: profile.photoUpdatedAt ?? null,
       canEdit,
       canSubmit:
         SUBMITTABLE_STATUSES.includes(profile.status) &&
