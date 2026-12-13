@@ -24,6 +24,7 @@ function setup() {
     workerProfiles as never,
     {} as never,
     visitPayments,
+    { toleranceMinutes: 30 } as never,
   );
   return { service, workerProfiles, tx, stop };
 }
