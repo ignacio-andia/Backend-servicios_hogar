@@ -312,7 +312,7 @@ export class ReviewsService {
       },
       select: { targetId: true, rating: true },
     });
-       const noShows = await this.confirmedNoShows(
+    const noShows = await this.confirmedNoShows(
       data.map((worker) => worker.workerId),
     );
     const results = data.map((worker) => ({

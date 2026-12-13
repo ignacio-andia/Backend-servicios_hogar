@@ -41,7 +41,7 @@ export interface Paginated<T> {
 
 export interface PublicWorkerProfileView {
   profile: PublicWorkerProfile;
-    rating: RatingSummary & {
+  rating: RatingSummary & {
     /** Mensaje cuando aun no hay calificaciones (RF-46 criterio 2). */
     message: string | null;
     /** RF-36: inasistencias confirmadas por el administrador. */
@@ -53,7 +53,7 @@ export interface PublicWorkerProfileView {
 
 /** Trabajador encontrado en la busqueda (RF-16), con su calificacion. */
 export interface WorkerSearchResult extends SearchableWorker {
-   /** Calificacion y, junto a ella, las inasistencias confirmadas (RF-36). */
+  /** Calificacion y, junto a ella, las inasistencias confirmadas (RF-36). */
   rating: RatingSummary & { confirmedNoShows: number };
 }
 

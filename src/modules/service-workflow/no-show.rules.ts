@@ -8,7 +8,6 @@ import type { NewNotification } from '../notifications/notifications.service.js'
 /** RF-36: medidas posibles del administrador ante una inasistencia. */
 export const NO_SHOW_MEASURES = Object.values(NoShowMeasure);
 
-
 /**
  * RF-36 criterio 2: una inasistencia esta "confirmada" cuando el
  * administrador registro una advertencia o una suspension. Las desestimadas
