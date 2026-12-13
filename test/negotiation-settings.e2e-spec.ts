@@ -64,6 +64,9 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
   const put = (user: PublicUser, url: string, body?: object) =>
     http().put(`/api${url}`).set('Authorization', auth(user)).send(body);
 
+  /** Un cuerpo valido con los valores de la version 1. */
+  const VALID = { offerValidityHours: 24, maxRounds: 3, orderValidityDays: 7 };
+
   let slot = 0;
   const offerBody = () => ({
     amount: '200.00',
@@ -98,6 +101,7 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
     ).expect(201);
     return res.body as {
       id: string;
+      orderId: string;
       round: number;
       validityHours: number;
       maxRounds: number;
@@ -105,6 +109,13 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
       createdAt: string;
     };
   };
+
+  /** Publicacion y vencimiento del pedido, leidos de la BD (RF-35). */
+  const orderOf = (id: string) =>
+    prisma.order.findUniqueOrThrow({
+      where: { id },
+      select: { id: true, publishedAt: true, expiresAt: true },
+    });
 
   /** Horas entre dos instantes, redondeadas a 2 decimales. */
   const hoursBetween = (from: string | number | Date, to: string | Date) =>
@@ -187,13 +198,14 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
   });
 
   describe('Consulta', () => {
-    it('cualquier usuario con sesion lee los parametros vigentes: 24 h y 3 rondas', async () => {
+    it('cualquier usuario con sesion lee los parametros vigentes: 24 h, 3 rondas y 7 dias', async () => {
       for (const user of [client, worker, admin]) {
         const res = await get(user, '/negotiation-settings').expect(200);
         expect(res.body).toEqual({
           version: 1,
           offerValidityHours: 24,
           maxRounds: 3,
+          orderValidityDays: 7,
         });
       }
       await http().get('/api/negotiation-settings').expect(401);
@@ -205,6 +217,7 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
         version: 1,
         offerValidityHours: 24,
         maxRounds: 3,
+        orderValidityDays: 7,
         createdBy: null,
       });
       expect(res.body.history).toHaveLength(1);
@@ -215,13 +228,17 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
 
   describe('Validacion', () => {
     it.each([
-      [{ offerValidityHours: 0, maxRounds: 3 }, 'offerValidityHours'],
-      [{ offerValidityHours: 169, maxRounds: 3 }, 'offerValidityHours'],
-      [{ offerValidityHours: 1.5, maxRounds: 3 }, 'offerValidityHours'],
-      [{ offerValidityHours: 24, maxRounds: 0 }, 'maxRounds'],
-      [{ offerValidityHours: 24, maxRounds: 11 }, 'maxRounds'],
-      [{ offerValidityHours: 24 }, 'maxRounds'],
-      [{ offerValidityHours: 24, maxRounds: 3, extra: 1 }, 'extra'],
+      [{ ...VALID, offerValidityHours: 0 }, 'offerValidityHours'],
+      [{ ...VALID, offerValidityHours: 169 }, 'offerValidityHours'],
+      [{ ...VALID, offerValidityHours: 1.5 }, 'offerValidityHours'],
+      [{ ...VALID, maxRounds: 0 }, 'maxRounds'],
+      [{ ...VALID, maxRounds: 11 }, 'maxRounds'],
+      [{ offerValidityHours: 24, orderValidityDays: 7 }, 'maxRounds'],
+      [{ ...VALID, orderValidityDays: 0 }, 'orderValidityDays'],
+      [{ ...VALID, orderValidityDays: 31 }, 'orderValidityDays'],
+      [{ ...VALID, orderValidityDays: 2.5 }, 'orderValidityDays'],
+      [{ offerValidityHours: 24, maxRounds: 3 }, 'orderValidityDays'],
+      [{ ...VALID, extra: 1 }, 'extra'],
     ])('400 con %j', async (body, field) => {
       const res = await put(admin, '/admin/negotiation-settings', body).expect(
         400,
@@ -230,11 +247,9 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
     });
 
     it('409 si los valores son los vigentes; 403 para otro rol', async () => {
-      await put(admin, '/admin/negotiation-settings', {
-        offerValidityHours: 24,
-        maxRounds: 3,
-      }).expect(409);
+      await put(admin, '/admin/negotiation-settings', VALID).expect(409);
       await put(client, '/admin/negotiation-settings', {
+        ...VALID,
         offerValidityHours: 48,
         maxRounds: 2,
       }).expect(403);
@@ -245,9 +260,14 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
 
   describe('Cambio de parametros y ofertas', () => {
     let oldOffer: Awaited<ReturnType<typeof createOffer>>;
+    let oldOrder: Awaited<ReturnType<typeof orderOf>>;
 
-    it('una oferta creada con la version 1 guarda 24 h y 3 rondas', async () => {
+    it('una oferta creada con la version 1 guarda 24 h y 3 rondas; su pedido vence a los 7 dias', async () => {
       oldOffer = await createOffer();
+      oldOrder = await orderOf(oldOffer.orderId);
+      expect(hoursBetween(oldOrder.publishedAt!, oldOrder.expiresAt)).toBe(
+        7 * 24,
+      );
       expect(oldOffer).toMatchObject({
         round: 1,
         validityHours: 24,
@@ -260,11 +280,13 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
       const res = await put(admin, '/admin/negotiation-settings', {
         offerValidityHours: 48,
         maxRounds: 2,
+        orderValidityDays: 3,
       }).expect(200);
       expect(res.body.current).toMatchObject({
         version: 2,
         offerValidityHours: 48,
         maxRounds: 2,
+        orderValidityDays: 3,
         createdBy: { id: admin.id },
       });
       expect(
@@ -281,15 +303,23 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
       expect(log.details).toEqual({
         version: 2,
         previousVersion: 1,
-        before: { offerValidityHours: 24, maxRounds: 3 },
-        after: { offerValidityHours: 48, maxRounds: 2 },
+        before: { offerValidityHours: 24, maxRounds: 3, orderValidityDays: 7 },
+        after: { offerValidityHours: 48, maxRounds: 2, orderValidityDays: 3 },
       });
       const current = await get(client, '/negotiation-settings').expect(200);
       expect(current.body).toEqual({
         version: 2,
         offerValidityHours: 48,
         maxRounds: 2,
+        orderValidityDays: 3,
       });
+    });
+
+    it('RF-35: un pedido publicado con la version 2 vence a los 3 dias; el anterior conserva sus 7', async () => {
+      const order = await orderOf(await createOrder());
+      expect(hoursBetween(order.publishedAt!, order.expiresAt)).toBe(3 * 24);
+      const again = await orderOf(oldOrder.id);
+      expect(again.expiresAt).toEqual(oldOrder.expiresAt);
     });
 
     it('una oferta nueva usa 48 h y 2 rondas: la contraoferta del trabajador ya no cabe', async () => {
@@ -331,6 +361,7 @@ describe('Parametros de negociacion (RF-23, e2e)', () => {
       await put(admin, '/admin/negotiation-settings', {
         offerValidityHours: 48,
         maxRounds: 1,
+        orderValidityDays: 3,
       }).expect(200);
       const offer = await createOffer();
       expect(offer.maxRounds).toBe(1);
