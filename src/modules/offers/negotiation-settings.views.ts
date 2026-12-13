@@ -1,12 +1,13 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 
-// RF-23: vistas de los parametros de negociacion.
+// RF-23 y RF-35: vistas de los parametros de negociacion.
 
 export const NEGOTIATION_SETTINGS_SELECT = {
   id: true,
   version: true,
   offerValidityHours: true,
   maxRounds: true,
+  orderValidityDays: true,
   createdAt: true,
   createdBy: { select: { id: true, firstName: true, lastName: true } },
 } satisfies Prisma.NegotiationSettingsSelect;
@@ -20,6 +21,8 @@ export interface NegotiationRulesView {
   version: number;
   offerValidityHours: number;
   maxRounds: number;
+  /** RF-35: dias que un pedido sigue publicado antes de vencer. */
+  orderValidityDays: number;
 }
 
 /** Una version, para el administrador. */
@@ -44,6 +47,7 @@ export function toNegotiationSettingsView(
     version: settings.version,
     offerValidityHours: settings.offerValidityHours,
     maxRounds: settings.maxRounds,
+    orderValidityDays: settings.orderValidityDays,
     createdAt: settings.createdAt,
     createdBy: settings.createdBy,
   };
@@ -56,5 +60,6 @@ export function toNegotiationRulesView(
     version: settings.version,
     offerValidityHours: settings.offerValidityHours,
     maxRounds: settings.maxRounds,
+    orderValidityDays: settings.orderValidityDays,
   };
 }

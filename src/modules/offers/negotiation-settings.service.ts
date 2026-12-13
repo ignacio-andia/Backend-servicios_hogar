@@ -25,14 +25,15 @@ export const CONCURRENT_NEGOTIATION_SETTINGS_MESSAGE =
 /** Valores que guarda cada version (y la bitacora en before/after). */
 type NegotiationValues = Pick<
   UpdateNegotiationSettingsDto,
-  'offerValidityHours' | 'maxRounds'
+  'offerValidityHours' | 'maxRounds' | 'orderValidityDays'
 >;
 
 /**
- * RF-23: vigencia de las ofertas y maximo de rondas. Cada cambio del
- * administrador crea una version nueva (las anteriores no se modifican) y queda
- * en la bitacora. Las ofertas y los presupuestos adicionales guardan los
- * valores vigentes al crearse: un cambio no altera una negociacion en curso.
+ * RF-23: vigencia de las ofertas y maximo de rondas; RF-35: dias que un
+ * pedido sigue publicado. Cada cambio del administrador crea una version nueva
+ * (las anteriores no se modifican) y queda en la bitacora. Las ofertas, los
+ * presupuestos adicionales y los pedidos guardan los valores vigentes al
+ * crearse: un cambio no altera una negociacion ni un pedido ya publicado.
  */
 @Injectable()
 export class NegotiationSettingsService {
@@ -74,7 +75,8 @@ export class NegotiationSettingsService {
         const after = pickValues(dto);
         if (
           current.offerValidityHours === after.offerValidityHours &&
-          current.maxRounds === after.maxRounds
+          current.maxRounds === after.maxRounds &&
+          current.orderValidityDays === after.orderValidityDays
         ) {
           throw new ConflictException(SAME_NEGOTIATION_SETTINGS_MESSAGE);
         }
@@ -117,7 +119,8 @@ export class NegotiationSettingsService {
 
 /**
  * Parametros vigentes. Funcion publica para leerlos dentro de una transaccion
- * de otro servicio (OffersService, ServiceWorkflowService) sin inyectar este.
+ * de otro servicio (OffersService, ServiceWorkflowService, OrdersService) sin
+ * inyectar este.
  */
 export async function currentNegotiationRules(
   db: Db,
@@ -140,6 +143,7 @@ function pickValues(values: NegotiationValues): NegotiationValues {
   return {
     offerValidityHours: values.offerValidityHours,
     maxRounds: values.maxRounds,
+    orderValidityDays: values.orderValidityDays,
   };
 }
 

@@ -609,7 +609,7 @@ model OfferEvent {
 /// RF-23: vigencia de las ofertas y maximo de rondas, configurables por el
 /// administrador. Cada cambio crea una version nueva (solo insercion, trigger
 /// append_only_guard); la vigente es la de numero mayor. La migracion crea la
-/// version 1: 24 horas y 3 rondas.
+/// version 1: 24 horas, 3 rondas y 7 dias de vigencia del pedido (RF-35).
 model NegotiationSettings {
   id                 String   @id @default(uuid()) @db.Uuid
   version            Int      @unique
@@ -617,6 +617,8 @@ model NegotiationSettings {
   offerValidityHours Int      @map("offer_validity_hours") @db.SmallInt
   /// Rondas de una negociacion: la propuesta y las contraofertas (1 a 10).
   maxRounds          Int      @map("max_rounds") @db.SmallInt
+  /// RF-35: dias que un pedido sigue publicado antes de vencer (1 a 30).
+  orderValidityDays  Int      @map("order_validity_days") @db.SmallInt
   /// Null solo en la version 1, que crea la migracion.
   createdById        String?  @map("created_by_id") @db.Uuid
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

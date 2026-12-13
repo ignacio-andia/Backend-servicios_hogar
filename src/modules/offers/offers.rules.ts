@@ -7,21 +7,25 @@ import { OfferEventType, OfferStatus } from '../../generated/prisma/enums.js';
 /**
  * RF-23: la vigencia de una oferta (reiniciada con cada contraoferta) y el
  * maximo de rondas los configura el administrador (NegotiationSettingsService).
- * Valores de la version 1, que crea la migracion 20261207000000.
+ * RF-35: tambien los dias que un pedido sigue publicado antes de vencer.
+ * Valores de la version 1, que crean las migraciones 20261207000000 y
+ * 20261213010000 (los 7 dias de la especificacion v1.0).
  */
 export const NEGOTIATION_DEFAULTS = {
   offerValidityHours: 24,
   maxRounds: 3,
+  orderValidityDays: 7,
 } as const;
 
 /**
  * Limites de los parametros, iguales a los CHECK de la BD: una semana de
- * vigencia como maximo (lo que dura un pedido publicado, RF-35) y hasta 10
- * rondas. Con 1 ronda no se admiten contraofertas.
+ * vigencia de una oferta como maximo, hasta 10 rondas y de 1 a 30 dias de
+ * vigencia de un pedido (RF-35). Con 1 ronda no se admiten contraofertas.
  */
 export const NEGOTIATION_LIMITS = {
   offerValidityHours: { min: 1, max: 168 },
   maxRounds: { min: 1, max: 10 },
+  orderValidityDays: { min: 1, max: 30 },
 } as const;
 
 /** Unico estado abierto: se puede contraofertar, aceptar, rechazar o retirar. */

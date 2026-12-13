@@ -79,7 +79,6 @@ import {
   type OrderCancellationKind,
   ORDER_EDITABLE_STATUSES,
   ORDER_EXPIRABLE_STATUSES,
-  ORDER_EXPIRATION_DAYS,
   ORDER_INTERNAL_TARGETS,
   ORDER_TRANSITIONS,
   ORDER_WORK_CANCELLABLE_STATUSES,
@@ -178,12 +177,14 @@ export class OrdersService {
           },
           select: { id: true },
         });
-        // Unico lugar donde se fija el vencimiento (T5.1): 7 dias calendario
-        // desde la publicacion, con el reloj de la BD. Nada lo reinicia despues.
+        // Unico lugar donde se fija el vencimiento (T5.1, RF-35): los dias
+        // vigentes en los parametros del administrador, desde la publicacion y
+        // con el reloj de la BD. Nada lo reinicia despues.
+        const orderValidityDays = await currentOrderValidityDays(tx);
         await tx.$executeRaw`
           UPDATE "orders"
           SET "published_at" = now(),
-              "expires_at" = now() + make_interval(days => ${ORDER_EXPIRATION_DAYS}::int)
+              "expires_at" = now() + make_interval(days => ${orderValidityDays}::int)
           WHERE "id" = ${id}::uuid`;
         await recordStatusChange(tx, {
           orderId: id,
@@ -1540,4 +1541,26 @@ export async function lockOrder(
         ? OrderStatus.VENCIDO
         : row.status,
   };
+}
+
+/**
+ * RF-35: dias de vigencia de un pedido nuevo, de la version vigente de los
+ * parametros (la de numero mayor). La tabla la administra OffersModule
+ * (NegotiationSettingsService); aqui solo se lee, para que OrdersModule no
+ * dependa de OffersModule (la dependencia va al reves).
+ */
+async function currentOrderValidityDays(
+  db: Prisma.TransactionClient,
+): Promise<number> {
+  const settings = await db.negotiationSettings.findFirst({
+    orderBy: { version: 'desc' },
+    select: { orderValidityDays: true },
+  });
+  if (!settings) {
+    // Solo pasa si no se aplicaron las migraciones: es un error de instalacion.
+    throw new Error(
+      'Faltan los parámetros de negociación: aplica las migraciones (npx prisma migrate deploy).',
+    );
+  }
+  return settings.orderValidityDays;
 }
