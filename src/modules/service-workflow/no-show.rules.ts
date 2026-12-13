@@ -8,6 +8,16 @@ import type { NewNotification } from '../notifications/notifications.service.js'
 /** RF-36: medidas posibles del administrador ante una inasistencia. */
 export const NO_SHOW_MEASURES = Object.values(NoShowMeasure);
 
+/**
+ * RF-36 criterio 2: una inasistencia esta "confirmada" cuando el
+ * administrador registro una advertencia o una suspension. Las desestimadas
+ * y las que aun no se revisan no afectan la reputacion del trabajador.
+ */
+export const CONFIRMED_NO_SHOW_MEASURES: readonly NoShowMeasure[] = [
+  NoShowMeasure.ADVERTENCIA,
+  NoShowMeasure.SUSPENSION,
+];
+
 /** Filtro del listado: sin medida todavia o ya revisadas. */
 export const NO_SHOW_STATES = ['PENDIENTE', 'CON_MEDIDA'] as const;
 export type NoShowState = (typeof NO_SHOW_STATES)[number];

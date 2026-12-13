@@ -620,9 +620,15 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       const partyUrl = `/orders/${orderId}/claim/info-requests`;
       const ids = (body: { id: string }[]) => body.map((r) => r.id);
 
-      await post(client, adminUrl, { target: 'CLIENTE', question: 'x' }).expect(403);
-      await post(admin, adminUrl, { target: 'OTRO', question: 'x' }).expect(400);
-      await post(admin, adminUrl, { target: 'CLIENTE', question: '  ' }).expect(400);
+      await post(client, adminUrl, { target: 'CLIENTE', question: 'x' }).expect(
+        403,
+      );
+      await post(admin, adminUrl, { target: 'OTRO', question: 'x' }).expect(
+        400,
+      );
+      await post(admin, adminUrl, { target: 'CLIENTE', question: '  ' }).expect(
+        400,
+      );
       const toClient = await post(admin, adminUrl, {
         target: 'CLIENTE',
         question: 'Tiene fotos del arreglo?',
@@ -634,26 +640,46 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect(toClient.body).toMatchObject({ target: 'CLIENTE', answer: null });
 
       // Cada parte ve solo lo suyo; un tercero, 404.
-      expect(ids((await get(client, partyUrl).expect(200)).body)).toEqual([toClient.body.id]);
-      expect(ids((await get(worker, partyUrl).expect(200)).body)).toEqual([toWorker.body.id]);
+      expect(ids((await get(client, partyUrl).expect(200)).body)).toEqual([
+        toClient.body.id,
+      ]);
+      expect(ids((await get(worker, partyUrl).expect(200)).body)).toEqual([
+        toWorker.body.id,
+      ]);
       await get(client2, partyUrl).expect(404);
 
       // Solo responde a quien se pregunto, una vez.
-      await post(worker, `${partyUrl}/${toClient.body.id}/answer`, { answer: 'x' }).expect(404);
-      const answered = await post(client, `${partyUrl}/${toClient.body.id}/answer`, {
-        answer: 'Si, las tengo',
-      }).expect(200);
+      await post(worker, `${partyUrl}/${toClient.body.id}/answer`, {
+        answer: 'x',
+      }).expect(404);
+      const answered = await post(
+        client,
+        `${partyUrl}/${toClient.body.id}/answer`,
+        {
+          answer: 'Si, las tengo',
+        },
+      ).expect(200);
       expect(answered.body.answer).toBe('Si, las tengo');
-      await post(client, `${partyUrl}/${toClient.body.id}/answer`, { answer: 'otra' }).expect(409);
+      await post(client, `${partyUrl}/${toClient.body.id}/answer`, {
+        answer: 'otra',
+      }).expect(409);
 
       expect(
         await prisma.notification.count({
-          where: { userId: client.id, type: 'RECLAMO_INFO_SOLICITADA', resourceId: orderId },
+          where: {
+            userId: client.id,
+            type: 'RECLAMO_INFO_SOLICITADA',
+            resourceId: orderId,
+          },
         }),
       ).toBe(1);
       expect(
         await prisma.notification.count({
-          where: { userId: admin.id, type: 'RECLAMO_INFO_RESPONDIDA', resourceId: claimId },
+          where: {
+            userId: admin.id,
+            type: 'RECLAMO_INFO_RESPONDIDA',
+            resourceId: claimId,
+          },
         }),
       ).toBe(1);
       const all = await get(admin, adminUrl).expect(200);
@@ -667,8 +693,13 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
         decision: 'Se repara',
         justification: 'Con la informacion recibida',
       }).expect(200);
-      await post(admin, adminUrl, { target: 'CLIENTE', question: 'otra' }).expect(409);
-      await post(worker, `${partyUrl}/${toWorker.body.id}/answer`, { answer: 'tarde' }).expect(409);
+      await post(admin, adminUrl, {
+        target: 'CLIENTE',
+        question: 'otra',
+      }).expect(409);
+      await post(worker, `${partyUrl}/${toWorker.body.id}/answer`, {
+        answer: 'tarde',
+      }).expect(409);
     });
 
     it('rechaza el reclamo despues del plazo y el pedido sigue TERMINADO', async () => {
@@ -685,7 +716,11 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       const claimId = created.body.id as string;
       const url = `/admin/claims/${claimId}/history`;
       const dueAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
-      const me = { id: admin.id, firstName: admin.firstName, lastName: admin.lastName };
+      const me = {
+        id: admin.id,
+        firstName: admin.firstName,
+        lastName: admin.lastName,
+      };
 
       await get(client, url).expect(403);
       await get(admin, `/admin/claims/${randomUUID()}/history`).expect(404);
@@ -732,7 +767,11 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
         prisma.$executeRaw`UPDATE "claims" SET "due_at" = now() - interval '1 hour' WHERE "id" = ${claimId}::uuid`;
       const notices = () =>
         prisma.notification.count({
-          where: { userId: admin.id, type: 'RECLAMO_VENCIDO', resourceId: claimId },
+          where: {
+            userId: admin.id,
+            type: 'RECLAMO_VENCIDO',
+            resourceId: claimId,
+          },
         });
 
       // Vencido pero sin responsable: no hay a quien avisar.
@@ -740,7 +779,11 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect(await notifier.notifyOne(claimId)).toBe(false);
 
       // Con responsable y en plazo: todavia no.
-      await assign({ priority: 'MEDIA', assignedToId: admin.id, dueAt: inOneDay() });
+      await assign({
+        priority: 'MEDIA',
+        assignedToId: admin.id,
+        dueAt: inOneDay(),
+      });
       expect(await notifier.notifyOne(claimId)).toBe(false);
 
       // Vence: un aviso, y solo uno aunque la tarea corra otra vez.
@@ -750,7 +793,11 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect(await notices()).toBe(1);
 
       // Nueva fecha limite: si vuelve a vencer, se avisa de nuevo.
-      await assign({ priority: 'MEDIA', assignedToId: admin.id, dueAt: inOneDay() });
+      await assign({
+        priority: 'MEDIA',
+        assignedToId: admin.id,
+        dueAt: inOneDay(),
+      });
       await expire();
       expect(await notifier.notifyOne(claimId)).toBe(true);
       expect(await notices()).toBe(2);
@@ -830,7 +877,9 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect(after.body.pending).toBe(before.body.pending + 1);
       expect(after.body.overdue).toBe(before.body.overdue + 1);
       expect(after.body.unassigned).toBe(before.body.unassigned + 1);
-      expect(after.body.byPriority.MEDIA).toBe(before.body.byPriority.MEDIA + 1);
+      expect(after.body.byPriority.MEDIA).toBe(
+        before.body.byPriority.MEDIA + 1,
+      );
     });
 
     it('reclamo y cierre por plazo en carrera: gana exactamente uno', async () => {
@@ -916,8 +965,8 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
   });
 
   // ---------------------------------------------------------------------
-    describe('RF-36: inasistencia', () => {
-        /**
+  describe('RF-36: inasistencia', () => {
+    /**
      * Mueve el inicio acordado al pasado. Una oferta aceptada no se modifica
      * (trigger offers_guard); solo en pruebas se usa el ajuste de
      * mantenimiento, activo unicamente dentro de esta transaccion.
@@ -947,16 +996,22 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       expect(
         seen.filter((e) => e.type === 'INASISTENCIA_REPORTADA'),
       ).toHaveLength(1);
-      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(200);
+      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(
+        200,
+      );
       expect(workflow.body.noShowReportableFrom).toBeNull();
     });
 
     it('respeta la tolerancia de 30 minutos despues del inicio acordado', async () => {
       const { orderId } = await agreedOrder();
       await startedAgo(orderId, 10);
-      const early = await post(client, `/orders/${orderId}/no-show`, {}).expect(409);
+      const early = await post(client, `/orders/${orderId}/no-show`, {}).expect(
+        409,
+      );
       expect(early.body.message).toMatch(/30 minutos de tolerancia/);
-      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(200);
+      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(
+        200,
+      );
       const from = new Date(workflow.body.noShowReportableFrom as string);
       // Inicio hace 10 min + 30 de tolerancia: unos 20 min en el futuro.
       expect(from.getTime() - Date.now()).toBeGreaterThan(18 * 60_000);
@@ -970,7 +1025,9 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
     it('no se reporta con el trabajo ya iniciado', async () => {
       const orderId = await executingOrder();
       await post(client, `/orders/${orderId}/no-show`, {}).expect(409);
-      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(200);
+      const workflow = await get(client, `/orders/${orderId}/workflow`).expect(
+        200,
+      );
       expect(workflow.body.noShowReportableFrom).toBeNull();
     });
   });
@@ -1574,7 +1631,10 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
       await get(client, '/admin/no-shows').expect(403);
       await get(admin, '/admin/no-shows?state=NO_VALE').expect(400);
 
-      const history = await get(admin, `/admin/no-shows?workerId=${worker2.id}`).expect(200);
+      const history = await get(
+        admin,
+        `/admin/no-shows?workerId=${worker2.id}`,
+      ).expect(200);
       expect(history.body.meta.total).toBe(2);
       expect(history.body.data[0]).toMatchObject({
         id: second.reportId,
@@ -1585,9 +1645,18 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
         measure: null,
       });
 
-      await measure(admin, randomUUID(), { measure: 'ADVERTENCIA', note: 'x' }).expect(404);
-      await measure(admin, first.reportId, { measure: 'NO_VALE', note: 'x' }).expect(400);
-      await measure(admin, first.reportId, { measure: 'ADVERTENCIA', note: '  ' }).expect(400);
+      await measure(admin, randomUUID(), {
+        measure: 'ADVERTENCIA',
+        note: 'x',
+      }).expect(404);
+      await measure(admin, first.reportId, {
+        measure: 'NO_VALE',
+        note: 'x',
+      }).expect(400);
+      await measure(admin, first.reportId, {
+        measure: 'ADVERTENCIA',
+        note: '  ',
+      }).expect(400);
       const warned = await measure(admin, first.reportId, {
         measure: 'ADVERTENCIA',
         note: 'Primera vez',
@@ -1597,10 +1666,17 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
         measureNote: 'Primera vez',
         measuredBy: { id: admin.id },
       });
-      await measure(admin, first.reportId, { measure: 'DESESTIMADA', note: 'otra' }).expect(409);
+      await measure(admin, first.reportId, {
+        measure: 'DESESTIMADA',
+        note: 'otra',
+      }).expect(409);
       expect(
         await prisma.notification.count({
-          where: { userId: worker2.id, type: 'INASISTENCIA_MEDIDA', resourceId: first.orderId },
+          where: {
+            userId: worker2.id,
+            type: 'INASISTENCIA_MEDIDA',
+            resourceId: first.orderId,
+          },
         }),
       ).toBe(1);
       expect(
@@ -1613,7 +1689,32 @@ describe('ServiceWorkflowModule y ClaimsModule (RF-25 a RF-28, RF-34, RF-36 a RF
         admin,
         `/admin/no-shows?workerId=${worker2.id}&state=PENDIENTE`,
       ).expect(200);
-      expect(pending.body.data.map((r: { id: string }) => r.id)).toEqual([second.reportId]);
+      expect(pending.body.data.map((r: { id: string }) => r.id)).toEqual([
+        second.reportId,
+      ]);
+    });
+
+    it('las inasistencias confirmadas se reflejan junto a la calificacion (RF-36)', async () => {
+      const profile = () =>
+        http().get(`/api/workers/${worker2.id}/public-profile`).expect(200);
+      const before = (await profile()).body.rating.confirmedNoShows as number;
+
+      // Una advertencia confirma la inasistencia.
+      const warned = await noShowOrder();
+      expect((await profile()).body.rating.confirmedNoShows).toBe(before);
+      await measure(admin, warned.reportId, {
+        measure: 'ADVERTENCIA',
+        note: 'Otra vez',
+      }).expect(200);
+      expect((await profile()).body.rating.confirmedNoShows).toBe(before + 1);
+
+      // Una desestimada no cuenta.
+      const dismissed = await noShowOrder();
+      await measure(admin, dismissed.reportId, {
+        measure: 'DESESTIMADA',
+        note: 'El cliente se equivoco de fecha',
+      }).expect(200);
+      expect((await profile()).body.rating.confirmedNoShows).toBe(before + 1);
     });
 
     it('la suspension suspende el perfil del trabajador', async () => {
