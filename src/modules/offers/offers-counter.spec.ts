@@ -200,7 +200,11 @@ describe('OffersService.counter (T6.3)', () => {
   describe('vencimiento con el reloj real, ya con los bloqueos (RF-13)', () => {
     /** La BD responde otra hora a clock_timestamp() que a now(). */
     const clockAt = (clock: Date) => {
-      const base = tx.$queryRaw.getMockImplementation()!;
+      // El mock de $queryRaw se llama como funcion de plantilla: se tipa asi
+      // para que TypeScript no lo trate tambien como constructor.
+      const base = tx.$queryRaw.getMockImplementation() as (
+        strings: TemplateStringsArray,
+      ) => unknown;
       tx.$queryRaw.mockImplementation((strings: TemplateStringsArray) =>
         strings.join('?').includes('clock_timestamp')
           ? Promise.resolve([{ now: clock }])
