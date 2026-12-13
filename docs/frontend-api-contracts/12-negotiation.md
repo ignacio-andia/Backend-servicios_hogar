@@ -1,18 +1,19 @@
 # 12. Negociación: parámetros (#126 a #128) y contraoferta del presupuesto adicional (#129)
 
-Contratos de la vigencia de las ofertas y del máximo de rondas (**RF-23**). Antes eran fijos en el código (24 horas y 3 rondas); ahora los configura el administrador, con esos valores por defecto (decisión del docente). Backend: `src/modules/offers/negotiation-settings.*` y migración `20261207000000_negotiation_settings`. Frontend: `src/app/features/negotiation/` (repositorio del frontend).
+Contratos de la vigencia de las ofertas y del máximo de rondas (**RF-23**) y de los días que un pedido sigue publicado antes de vencer (**RF-35**). Antes eran fijos en el código (24 horas, 3 rondas y 7 días); ahora los configura el administrador, con esos valores por defecto (decisión del docente). Backend: `src/modules/offers/negotiation-settings.*` y migraciones `20261207000000_negotiation_settings` y `20261213010000_order_validity_days`. Frontend: `src/app/features/negotiation/` (repositorio del frontend).
 
 La contraoferta del presupuesto adicional (**CU-27 A1**, #129) usa el mismo máximo de rondas; está al final de esta página.
 
 ## Reglas
 
-- **Versiones.** Cada cambio crea una versión nueva y las anteriores no se modifican (la tabla es de solo inserción). La vigente es la de número mayor. La migración crea la versión 1: 24 horas y 3 rondas.
+- **Versiones.** Cada cambio crea una versión nueva y las anteriores no se modifican (la tabla es de solo inserción). La vigente es la de número mayor. La migración crea la versión 1: 24 horas, 3 rondas y 7 días.
 - **Cada oferta guarda sus parámetros.** Al crearse, la oferta copia la vigencia y el máximo de rondas vigentes (`OfferView.validityHours` y `maxRounds`). Un cambio posterior **no** altera una negociación en curso: solo se aplica a las ofertas nuevas. Las ofertas creadas antes de la migración quedan con 24 h y 3 rondas, las reglas con que se crearon.
 - **Vigencia.** Una oferta vence `validityHours` horas después de la última propuesta o contraoferta (reloj de la BD). El vencimiento automático no cambia.
+- **Vigencia del pedido (RF-35).** Un pedido nuevo vence `orderValidityDays` días después de publicarse (`OrderView.expiresAt`, reloj de la BD). El plazo se fija una sola vez al publicar: cambiar el parámetro no altera los pedidos ya publicados.
 - **Rondas.** La ronda 1 es la propuesta del trabajador y cada contraoferta suma una. Con la ronda `maxRounds` alcanzada ya no se puede contraofertar: queda aceptar o rechazar. Con `maxRounds` = 1 no hay contraofertas.
-- **Límites** (los mismos que los `CHECK` de la BD): vigencia de 1 a 168 horas (una semana, lo que dura un pedido publicado) y de 1 a 10 rondas.
+- **Límites** (los mismos que los `CHECK` de la BD): vigencia de una oferta de 1 a 168 horas, de 1 a 10 rondas y vigencia de un pedido de 1 a 30 días.
 - **Presupuestos adicionales.** El máximo de rondas también limita la negociación de un presupuesto adicional (CU-27 A1, más abajo); la vigencia no se aplica a los adicionales.
-- **Bitácora.** #128 registra `entityType: CONFIGURACION_NEGOCIACION`, `action: EDICION`, `details: { version, previousVersion, before, after }`, con `before` y `after` = `{ offerValidityHours, maxRounds }`.
+- **Bitácora.** #128 registra `entityType: CONFIGURACION_NEGOCIACION`, `action: EDICION`, `details: { version, previousVersion, before, after }`, con `before` y `after` = `{ offerValidityHours, maxRounds, orderValidityDays }`.
 
 ## Endpoints
 
@@ -27,12 +28,13 @@ La contraoferta del presupuesto adicional (**CU-27 A1**, #129) usa el mismo máx
 
 ## DTO de entrada (#128) `UpdateNegotiationSettingsDto`
 
-Los dos obligatorios, enteros (`forbidNonWhitelisted`):
+Los tres obligatorios, enteros (`forbidNonWhitelisted`):
 
 | Campo                | Rango | Significado                                                        |
 | -------------------- | ----- | ------------------------------------------------------------------ |
 | `offerValidityHours` | 1–168 | Horas que dura una oferta desde la última propuesta o contraoferta |
 | `maxRounds`          | 1–10  | Rondas de una negociación: la propuesta y las contraofertas        |
+| `orderValidityDays`  | 1–30  | Días que un pedido sigue publicado antes de vencer (RF-35)         |
 
 Mensajes 400: `"<campo> debe ser un número entero"` y `"<campo> debe estar entre <mín> y <máx>"`.
 
@@ -40,11 +42,12 @@ Mensajes 400: `"<campo> debe ser un número entero"` y `"<campo> debe estar entr
 
 ### `NegotiationRulesView` (#126)
 
-| Propiedad            | Tipo   | Notas                     |
-| -------------------- | ------ | ------------------------- |
-| `version`            | number | Versión vigente           |
-| `offerValidityHours` | number | Horas de vigencia (1–168) |
-| `maxRounds`          | number | Rondas permitidas (1–10)  |
+| Propiedad            | Tipo   | Notas                                |
+| -------------------- | ------ | ------------------------------------ |
+| `version`            | number | Versión vigente                      |
+| `offerValidityHours` | number | Horas de vigencia (1–168)            |
+| `maxRounds`          | number | Rondas permitidas (1–10)             |
+| `orderValidityDays`  | number | Días de vigencia de un pedido (1–30) |
 
 ### `NegotiationSettingsView` (una versión; extiende `NegotiationRulesView`)
 
@@ -77,6 +80,7 @@ export interface NegotiationRules {
   version: number;
   offerValidityHours: number;
   maxRounds: number;
+  orderValidityDays: number; // RF-35
 }
 export interface NegotiationSettings extends NegotiationRules {
   id: string;
@@ -90,6 +94,7 @@ export interface NegotiationSettingsOverview {
 export interface UpdateNegotiationSettingsRequest {
   offerValidityHours: number;
   maxRounds: number;
+  orderValidityDays: number; // RF-35
 }
 ```
 

@@ -194,7 +194,7 @@ Reglas completas, estados y ejemplos: [`src/modules/offers/README.md`](../../src
 
 ### Parámetros de negociación (RF-23)
 
-Vigencia de las ofertas y máximo de rondas, configurables por el administrador (por defecto 24 h y 3 rondas). Cada oferta guarda los vigentes al crearse (`OfferView.validityHours` y `maxRounds`). Detalle: [12](12-negotiation.md).
+Vigencia de las ofertas, máximo de rondas (RF-23) y días que un pedido sigue publicado (RF-35), configurables por el administrador (por defecto 24 h, 3 rondas y 7 días). Cada oferta guarda los vigentes al crearse (`OfferView.validityHours` y `maxRounds`). Detalle: [12](12-negotiation.md).
 
 | #   | Método | Ruta                              | Estado | Acceso                       | Entrada                        | Respuesta                     | Códigos                     |
 | --- | ------ | --------------------------------- | ------ | ---------------------------- | ------------------------------ | ----------------------------- | --------------------------- |

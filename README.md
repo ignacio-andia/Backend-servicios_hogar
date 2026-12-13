@@ -329,6 +329,7 @@ Este comando aplica, en orden, las migraciones versionadas de `prisma/migrations
 | `20261212020000_payment_reference`                  | Comprobante de una declaración de pago (RF-41): `reference_size_bytes` y `CHECK` con `reference_file_key`                                                                                                                                |
 | `20261212021000_worker_profile_photo_check`         | Corrige el `CHECK` de la foto del perfil: el tamaño también es obligatorio cuando hay foto                                                                                                                                               |
 | `20261212030000_notification_order_edited`          | Notificación `PEDIDO_EDITADO`: el cliente modificó un pedido con ofertas vigentes (RF-18)                                                                                                                                                |
+| `20261213010000_order_validity_days`                | Días de vigencia de un pedido configurables (RF-35): `order_validity_days` en `negotiation_settings` (7 en las versiones existentes) con `CHECK` de 1 a 30                                                                               |
 
 > Algunas migraciones tienen SQL escrito a mano (conversión a `citext`, `CHECK` y triggers) porque Prisma no los genera. **No las regeneres ni las edites**: Prisma propone `DROP COLUMN`/`ADD COLUMN` para el cambio a `citext`, y eso borraría los nombres existentes.
 
@@ -749,17 +750,17 @@ Reglas, estados, bloqueos y ejemplos para Angular: [`src/modules/offers/README.m
 - **Después de aceptar:** el trabajador asignado consulta el pedido con la dirección en `GET /api/orders/assigned/:orderId`.
 - **Pendiente:** historial de negociación para el administrador (la línea de tiempo del pedido ya se lo muestra).
 
-#### Parámetros de negociación (RF-23)
+#### Parámetros de negociación (RF-23 y RF-35)
 
 Contratos: [`docs/frontend-api-contracts/12-negotiation.md`](docs/frontend-api-contracts/12-negotiation.md) (#126–#128).
 
-| Método | Ruta                              | Descripción                                                                                                            |
-| ------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/negotiation-settings`       | Cualquier usuario con sesión: vigencia de las ofertas (`offerValidityHours`) y máximo de rondas (`maxRounds`) vigentes |
-| `GET`  | `/api/admin/negotiation-settings` | Administrador: versión vigente e historial de versiones                                                               |
-| `PUT`  | `/api/admin/negotiation-settings` | Administrador: crea una versión nueva (1 a 168 horas, 1 a 10 rondas) y la registra en la bitácora                      |
+| Método | Ruta                              | Descripción                                                                                                                                                               |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/negotiation-settings`       | Cualquier usuario con sesión: vigencia de las ofertas (`offerValidityHours`), máximo de rondas (`maxRounds`) y días de vigencia de un pedido (`orderValidityDays`, RF-35) |
+| `GET`  | `/api/admin/negotiation-settings` | Administrador: versión vigente e historial de versiones                                                                                                                   |
+| `PUT`  | `/api/admin/negotiation-settings` | Administrador: crea una versión nueva (1 a 168 horas, 1 a 10 rondas, 1 a 30 días) y la registra en la bitácora                                                            |
 
-La migración `20261207000000_negotiation_settings` crea la versión 1 con 24 horas y 3 rondas. El mismo máximo de rondas limita la contraoferta del presupuesto adicional (CU-27 A1, #129).
+La migración `20261207000000_negotiation_settings` crea la versión 1 con 24 horas y 3 rondas, y `20261213010000_order_validity_days` le agrega los 7 días de vigencia de un pedido (RF-35): el pedido vence a los días vigentes al publicarse. El mismo máximo de rondas limita la contraoferta del presupuesto adicional (CU-27 A1, #129).
 
 ### Trabajo, reclamos, pagos, calificaciones, agenda y seguimiento (Sprint 1)
 
