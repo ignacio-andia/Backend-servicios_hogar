@@ -51,6 +51,7 @@ import {
   EDITABLE_STATUSES,
   NOT_APPROVED_MESSAGES,
   PENDING_ZONE_CHANGE_BLOCKS_NEW_WORK_MESSAGE,
+  PROFILE_REVIEW_INDICATION,
   STATUSES_REQUIRING_REASON,
   SUBMITTABLE_STATUSES,
   ZONE_DIRECTLY_EDITABLE_STATUS,
@@ -150,10 +151,15 @@ export interface PublicWorkerProfile {
    * `GET /api/workers/:workerId/photo`; la fecha sirve para refrescarla.
    */
   photoUpdatedAt: Date | null;
+  /** RF-12: que reviso el equipo antes de publicar el perfil. */
+  review: { title: string; detail: string };
 }
 
-/** Resultado de la busqueda de trabajadores (RF-16, CU-16 paso 4): los datos del perfil publico. */
-export type SearchableWorker = PublicWorkerProfile;
+/**
+ * Resultado de la busqueda de trabajadores (RF-16, CU-16 paso 4): los datos del
+ * perfil publico. La indicacion de RF-12 solo va al ver el perfil.
+ */
+export type SearchableWorker = Omit<PublicWorkerProfile, 'review'>;
 
 /** Horarios activos del perfil publico, ordenados por dia y hora de inicio. */
 const PUBLIC_SCHEDULES_SELECT = {
@@ -981,6 +987,7 @@ export class WorkerProfileService {
       specialties: categories.map(toRef),
       schedules: toPublicSchedules(profile.schedules),
       photoUpdatedAt: profile.photoUpdatedAt ?? null,
+      review: PROFILE_REVIEW_INDICATION,
     };
   }
 

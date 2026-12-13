@@ -1812,6 +1812,29 @@ describe('WorkerProfileService', () => {
       expect(JSON.stringify(view)).not.toMatch(/email|phone|status/);
     });
 
+    it('RF-12: indica que el equipo reviso el perfil y que se exige', async () => {
+      (prisma.workerProfile as Record<string, unknown>).findFirst = vi
+        .fn()
+        .mockResolvedValue({
+          userId: USER_ID,
+          yearsOfExperience: 4,
+          description: null,
+          zoneId: ZONE_A,
+          specialties: [{ categoryId: CATEGORY }],
+          schedules: [],
+          user: { firstName: 'Juan', lastName: 'Pérez' },
+        });
+
+      const { review } = await service.getPublicProfile(USER_ID);
+
+      expect(review.title).toBe('Perfil revisado por el equipo');
+      expect(review.detail).toContain('teléfono de contacto');
+      expect(review.detail).toContain('especialidad');
+      expect(review.detail).toContain('zona de atención');
+      expect(review.detail).toContain('horarios');
+      expect(JSON.stringify(review)).not.toMatch(/certificad|garantiz/i);
+    });
+
     it('responde 404 si el perfil no es publico', async () => {
       (prisma.workerProfile as Record<string, unknown>).findFirst = vi
         .fn()
