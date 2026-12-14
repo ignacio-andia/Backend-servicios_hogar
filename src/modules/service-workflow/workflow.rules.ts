@@ -12,8 +12,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * Fin del plazo de conformidad y de reclamo. Se calcula una sola vez al marcar
  * el trabajo como terminado y se guarda (no se recalcula).
  * PENDIENTE DE CONFIRMAR CON EL DOCENTE: "dias calendario" se interpreta como
- * 7 x 24 horas exactas desde `finishedAt` (igual que el vencimiento del
- * pedido, ORDER_EXPIRATION_DAYS). Si significara "hasta el fin del septimo
+ * 7 x 24 horas exactas desde `finishedAt` (igual que se cuentan los dias de
+ * vigencia del pedido, RF-35). Si significara "hasta el fin del septimo
  * dia en America/La_Paz", solo cambia esta funcion.
  */
 export function computeConformityDeadline(finishedAt: Date): Date {

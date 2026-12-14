@@ -28,8 +28,8 @@ const EXPIRATION_BATCH_SIZE = 50;
 const EXPIRATION_TX_TIMEOUT_MS = 30_000;
 
 /**
- * Marca VENCIDO los pedidos PUBLICADO o EN_NEGOCIACION cuyo plazo de 7 dias
- * paso (T5.1), con el reloj de la BD.
+ * Marca VENCIDO los pedidos PUBLICADO o EN_NEGOCIACION cuyo plazo paso (T5.1,
+ * RF-35: los dias que fijo el administrador al publicarse), con el reloj de la BD.
  *
  * No depende de que la tarea corra a tiempo: toda lectura y todo bloqueo del
  * pedido ya lo tratan como VENCIDO en cuanto pasa expires_at (estado

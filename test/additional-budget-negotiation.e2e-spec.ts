@@ -419,6 +419,7 @@ describe('Negociacion del presupuesto adicional (CU-27 A1, e2e)', () => {
     await put(admin, '/admin/negotiation-settings', {
       offerValidityHours: 24,
       maxRounds: 1,
+      orderValidityDays: 7,
     }).expect(200);
     try {
       const orderId = await executingOrder();
@@ -444,6 +445,7 @@ describe('Negociacion del presupuesto adicional (CU-27 A1, e2e)', () => {
       await put(admin, '/admin/negotiation-settings', {
         offerValidityHours: 24,
         maxRounds: 3,
+        orderValidityDays: 7,
       }).expect(200);
     }
   });

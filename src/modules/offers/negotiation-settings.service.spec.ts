@@ -16,11 +16,13 @@ const version = (
   number: number,
   offerValidityHours: number,
   maxRounds: number,
+  orderValidityDays = 7,
 ) => ({
   id: `parametros-${number}`,
   version: number,
   offerValidityHours,
   maxRounds,
+  orderValidityDays,
   createdAt: CREATED_AT,
   createdBy:
     number === 1
@@ -28,7 +30,7 @@ const version = (
       : { id: 'admin-1', firstName: 'Ana', lastName: 'Rojas' },
 });
 
-describe('NegotiationSettingsService (RF-23)', () => {
+describe('NegotiationSettingsService (RF-23 y RF-35)', () => {
   let tx: { negotiationSettings: { findFirst: Fn; create: Fn } };
   let prisma: {
     $transaction: Fn;
@@ -50,7 +52,7 @@ describe('NegotiationSettingsService (RF-23)', () => {
         findFirst: vi.fn().mockResolvedValue(version(1, 24, 3)),
         findMany: vi
           .fn()
-          .mockResolvedValue([version(2, 48, 5), version(1, 24, 3)]),
+          .mockResolvedValue([version(2, 48, 5, 10), version(1, 24, 3)]),
       },
     };
     audit = { record: vi.fn().mockResolvedValue(undefined) };
@@ -65,6 +67,7 @@ describe('NegotiationSettingsService (RF-23)', () => {
       version: 1,
       offerValidityHours: 24,
       maxRounds: 3,
+      orderValidityDays: 7,
     });
     expect(prisma.negotiationSettings.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ orderBy: { version: 'desc' } }),
@@ -78,6 +81,7 @@ describe('NegotiationSettingsService (RF-23)', () => {
       version: 2,
       offerValidityHours: 48,
       maxRounds: 5,
+      orderValidityDays: 10,
       createdBy: { firstName: 'Ana' },
     });
     expect(overview.history.map((item) => item.version)).toEqual([2, 1]);
@@ -85,12 +89,17 @@ describe('NegotiationSettingsService (RF-23)', () => {
   });
 
   it('crea la version siguiente y la registra en la bitacora en la misma transaccion', async () => {
-    await service.update('admin-1', { offerValidityHours: 48, maxRounds: 5 });
+    await service.update('admin-1', {
+      offerValidityHours: 48,
+      maxRounds: 5,
+      orderValidityDays: 10,
+    });
 
     expect(tx.negotiationSettings.create).toHaveBeenCalledWith({
       data: {
         offerValidityHours: 48,
         maxRounds: 5,
+        orderValidityDays: 10,
         version: 2,
         createdById: 'admin-1',
       },
@@ -105,8 +114,16 @@ describe('NegotiationSettingsService (RF-23)', () => {
         details: {
           version: 2,
           previousVersion: 1,
-          before: { offerValidityHours: 24, maxRounds: 3 },
-          after: { offerValidityHours: 48, maxRounds: 5 },
+          before: {
+            offerValidityHours: 24,
+            maxRounds: 3,
+            orderValidityDays: 7,
+          },
+          after: {
+            offerValidityHours: 48,
+            maxRounds: 5,
+            orderValidityDays: 10,
+          },
         },
       },
       tx,
@@ -115,10 +132,28 @@ describe('NegotiationSettingsService (RF-23)', () => {
 
   it('responde 409 si los valores son los vigentes, sin crear version ni bitacora', async () => {
     await expect(
-      service.update('admin-1', { offerValidityHours: 24, maxRounds: 3 }),
+      service.update('admin-1', {
+        offerValidityHours: 24,
+        maxRounds: 3,
+        orderValidityDays: 7,
+      }),
     ).rejects.toThrow(new ConflictException(SAME_NEGOTIATION_SETTINGS_MESSAGE));
     expect(tx.negotiationSettings.create).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('RF-35: cambiar solo los dias de vigencia del pedido tambien crea una version', async () => {
+    await service.update('admin-1', {
+      offerValidityHours: 24,
+      maxRounds: 3,
+      orderValidityDays: 14,
+    });
+
+    expect(tx.negotiationSettings.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ orderValidityDays: 14, version: 2 }),
+      }),
+    );
   });
 
   it('responde 409 si otro administrador creo la misma version al mismo tiempo', async () => {
@@ -130,7 +165,11 @@ describe('NegotiationSettingsService (RF-23)', () => {
     );
 
     await expect(
-      service.update('admin-1', { offerValidityHours: 12, maxRounds: 3 }),
+      service.update('admin-1', {
+        offerValidityHours: 12,
+        maxRounds: 3,
+        orderValidityDays: 7,
+      }),
     ).rejects.toThrow(
       new ConflictException(CONCURRENT_NEGOTIATION_SETTINGS_MESSAGE),
     );

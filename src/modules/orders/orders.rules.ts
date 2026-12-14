@@ -45,13 +45,15 @@ export const ORDER_WORKER_VISIBLE_STATUSES: readonly OrderStatus[] = [
 ];
 
 /**
- * Plazo de vigencia de un pedido (especificacion v1.0 §3 y adenda v1.1 §2.3,
- * T5.1): 7 dias calendario desde la publicacion original. Se fija una sola vez
- * al crear el pedido (expires_at = published_at + 7 dias, con el reloj de la
- * BD) y nunca se reinicia: ni al editar, ni al cambiar de estado, ni al volver
- * a PUBLICADO despues de una negociacion fallida. No depende de las ofertas.
+ * Plazo de vigencia de un pedido (RF-35; especificacion v1.0 §3 y adenda v1.1
+ * §2.3, T5.1): los dias que configura el administrador en los parametros de
+ * negociacion (orderValidityDays, 7 por defecto), contados desde la
+ * publicacion original. Se fija una sola vez al crear el pedido
+ * (expires_at = published_at + dias, con el reloj de la BD) y nunca se
+ * reinicia: ni al editar, ni al cambiar de estado, ni al volver a PUBLICADO
+ * despues de una negociacion fallida, ni si el administrador cambia el valor.
+ * No depende de las ofertas.
  */
-export const ORDER_EXPIRATION_DAYS = 7;
 
 /**
  * Estados que vencen al cumplirse el plazo (T5.1): tambien EN_NEGOCIACION.

@@ -9,12 +9,17 @@ import {
 } from './offers.rules.js';
 
 describe('offers.rules (T6.1)', () => {
-  it('RF-23: por defecto 24 horas y 3 rondas, dentro de los limites', () => {
+  it('RF-23 y RF-35: por defecto 24 horas, 3 rondas y 7 dias, dentro de los limites', () => {
     expect(NEGOTIATION_DEFAULTS).toEqual({
       offerValidityHours: 24,
       maxRounds: 3,
+      orderValidityDays: 7,
     });
-    for (const key of ['offerValidityHours', 'maxRounds'] as const) {
+    for (const key of [
+      'offerValidityHours',
+      'maxRounds',
+      'orderValidityDays',
+    ] as const) {
       expect(NEGOTIATION_DEFAULTS[key]).toBeGreaterThanOrEqual(
         NEGOTIATION_LIMITS[key].min,
       );

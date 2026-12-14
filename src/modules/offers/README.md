@@ -73,6 +73,7 @@ Offers nunca escribe el estado ni el trabajador asignado del pedido: usa `Orders
 
 - La vigencia de las ofertas (1 a 168 horas) y el máximo de rondas (1 a 10) los configura el administrador (#126 a #128). Por defecto: 24 horas y 3 rondas (versión 1, que crea la migración `20261207000000_negotiation_settings`).
 - Cada cambio crea una **versión nueva** en `negotiation_settings` (solo inserción) y queda en la bitácora (`CONFIGURACION_NEGOCIACION`). La vigente es la de número mayor.
+- **RF-35:** la misma versión guarda los días que un pedido sigue publicado antes de vencer (`orderValidityDays`, 1 a 30; 7 por defecto, migración `20261213010000_order_validity_days`). `OrdersService` lee el valor vigente al publicar un pedido y fija `expires_at` una sola vez: un cambio solo afecta a los pedidos nuevos.
 - **Cada oferta guarda los parámetros vigentes al crearse**: un cambio posterior no altera una negociación en curso (la BD impide modificarlos, trigger `offers_guard`). Las ofertas anteriores a la migración quedan con 24 h y 3 rondas.
 - Además exige: oferta `VIGENTE` sin vencer, pedido `PUBLICADO` o `EN_NEGOCIACION` sin vencer, zona y categoría activas, cliente activo y trabajador aprobado (un cambio de zona pendiente no lo impide). **No** exige la especialidad de la categoría actual (si el cliente cambió la categoría, la negociación existente continúa).
 
