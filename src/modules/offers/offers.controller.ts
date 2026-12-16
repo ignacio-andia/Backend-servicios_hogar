@@ -28,6 +28,10 @@ import type {
   ReceivedOfferView,
 } from './offer-views.js';
 import type { WhatsAppContact } from './offer-contact.js';
+import {
+  OfferPriceComparisonService,
+  type OfferPriceComparisonView,
+} from './offer-price-comparison.service.js';
 import { OffersService } from './offers.service.js';
 
 /**
@@ -37,7 +41,10 @@ import { OffersService } from './offers.service.js';
  */
 @Controller('offers')
 export class OffersController {
-  constructor(private readonly offers: OffersService) {}
+  constructor(
+    private readonly offers: OffersService,
+    private readonly prices: OfferPriceComparisonService,
+  ) {}
 
   // RF-19. ApprovedWorkerGuard rechaza rapido a quien no esta aprobado; la
   // decision se vuelve a tomar dentro de la transaccion, con bloqueo.
@@ -123,6 +130,28 @@ export class OffersController {
     @Param('offerId', ParseUUIDPipe) offerId: string,
   ): Promise<WhatsAppContact> {
     return this.offers.clientContact(user.id, offerId);
+  }
+
+  // Precio de la oferta frente al promedio de los servicios acordados de su
+  // categoria: por encima, dentro (+/-10 %) o por debajo. Solo para el cliente
+  // dueno del pedido; una oferta ajena responde 404.
+  @Auth(RoleName.CLIENTE)
+  @Get('received/:offerId/price-comparison')
+  receivedPriceComparison(
+    @CurrentUser() user: PublicUser,
+    @Param('offerId', ParseUUIDPipe) offerId: string,
+  ): Promise<OfferPriceComparisonView> {
+    return this.prices.forClient(user.id, offerId);
+  }
+
+  // Lo mismo para el trabajador dueno de la oferta.
+  @Auth(RoleName.TRABAJADOR)
+  @Get('me/:offerId/price-comparison')
+  ownPriceComparison(
+    @CurrentUser() user: PublicUser,
+    @Param('offerId', ParseUUIDPipe) offerId: string,
+  ): Promise<OfferPriceComparisonView> {
+    return this.prices.forWorker(user.id, offerId);
   }
 
   // Sus ofertas se consultan aunque el perfil ya no este aprobado.

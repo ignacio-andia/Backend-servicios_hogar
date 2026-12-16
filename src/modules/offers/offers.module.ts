@@ -7,6 +7,7 @@ import { UsersModule } from '../users/users.module.js';
 import { WorkerProfileModule } from '../worker-profile/worker-profile.module.js';
 import { OfferEventRegistry } from './offer-events.registry.js';
 import { OfferExpirationService } from './offer-expiration.service.js';
+import { OfferPriceComparisonService } from './offer-price-comparison.service.js';
 import { OffersAcceptedOfferSource } from './offers-accepted-offer.source.js';
 import { OffersActiveWorkSource } from './offers-active-work.source.js';
 import { OffersOpenNegotiationSource } from './offers-open-negotiation.source.js';
@@ -42,6 +43,7 @@ import { OffersService } from './offers.service.js';
   controllers: [OffersController, NegotiationSettingsController],
   providers: [
     OffersService,
+    OfferPriceComparisonService,
     OfferExpirationService,
     OffersClosureHooks,
     OfferEventRegistry,
