@@ -24,6 +24,8 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type { PublicUser } from '../users/users.service.js';
 import type { UploadedDocumentFile } from './document-file.js';
 import { DocumentTooLargeFilter } from './document-too-large.filter.js';
+import type { ServiceInactivityView } from './service-inactivity.js';
+import { ServiceInactivityService } from './service-inactivity.service.js';
 import { ChangeWorkerProfileStatusDto } from './dto/change-worker-profile-status.dto.js';
 import { CreateWorkerProfileDto } from './dto/create-worker-profile.dto.js';
 import { ListAdminWorkerProfilesQueryDto } from './dto/list-admin-worker-profiles-query.dto.js';
@@ -75,6 +77,7 @@ export class WorkerProfileController {
     private readonly documents: WorkerDocumentsService,
     private readonly zoneRequests: ZoneChangeRequestsService,
     private readonly photos: WorkerPhotoService,
+    private readonly serviceInactivity: ServiceInactivityService,
   ) {}
 
   // RF-06: crear el perfil propio (queda en BORRADOR hasta enviarlo). Una
@@ -142,6 +145,21 @@ export class WorkerProfileController {
   @Auth(RoleName.TRABAJADOR)
   getEligibility(@CurrentUser() user: PublicUser): Promise<WorkerEligibility> {
     return this.profiles.getEligibility(user.id);
+  }
+
+  /**
+   * Indicador de inactividad (examen final SI1): por cada especialidad del
+   * trabajador, cuantos pedidos de esa categoria se publicaron en su zona en
+   * los ultimos 30 dias y cual fue el ultimo. Las especialidades sin pedidos
+   * en ese plazo se marcan como inactivas para mostrarle una advertencia.
+   * Responde 404 si la cuenta aun no tiene un perfil de trabajador.
+   */
+  @Get('me/service-inactivity')
+  @Auth(RoleName.TRABAJADOR)
+  getServiceInactivity(
+    @CurrentUser() user: PublicUser,
+  ): Promise<ServiceInactivityView> {
+    return this.serviceInactivity.getOwn(user.id);
   }
 
   // RF-07: documentos de respaldo (multipart/form-data: type + file).
