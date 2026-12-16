@@ -12,6 +12,7 @@ import { WorkerActiveWorkRegistry } from './active-work.registry.js';
 import { ApprovedWorkerGuard } from './approved-worker.guard.js';
 import { documentMaxBytes } from './document-file.js';
 import { DocumentTooLargeFilter } from './document-too-large.filter.js';
+import { ServiceInactivityService } from './service-inactivity.service.js';
 import { WorkerDocumentsService } from './worker-documents.service.js';
 import { WorkerProfileStatusRegistry } from './profile-status.registry.js';
 import { WorkerPhotoService } from './worker-photo.service.js';
@@ -48,6 +49,8 @@ import { ZoneChangeRequestsService } from './zone-change-requests.service.js';
     WorkerDocumentsService,
     WorkerPhotoService,
     ZoneChangeRequestsService,
+    // Examen final SI1: indicador de inactividad de los servicios.
+    ServiceInactivityService,
     // T4-F3: cancela la solicitud de zona pendiente al suspender la cuenta.
     ZoneRequestsAccountSuspensionHook,
     WorkerActiveWorkRegistry,

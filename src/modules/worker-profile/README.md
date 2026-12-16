@@ -82,6 +82,26 @@ mismas fuentes que `WorkerActiveWorkRegistry`, para que el administrador los
 vea antes de suspender (CU-47 A1). Es solo informativo: la suspensión decide
 con sus propios bloqueos.
 
+## Indicador de inactividad de servicios (examen final SI1)
+
+`GET /me/service-inactivity` avisa al trabajador qué servicios no recibieron
+solicitudes en los últimos 30 días (`SERVICE_INACTIVITY_DAYS`). Sus
+"servicios" son sus especialidades y las "solicitudes" son los pedidos de esa
+categoría publicados en su zona actual. No cuentan los pedidos que el mismo
+trabajador publicó como cliente ni los de otras zonas.
+
+- Por especialidad: pedidos dentro de la ventana, fecha del último pedido (de
+  cualquier fecha), días sin solicitudes e `inactive` si no hubo ninguno.
+- Primero los inactivos y después los activos, cada grupo por nombre.
+- Sin especialidades: lista vacía con un mensaje. Sin perfil: 404.
+- La ventana se cuenta con el reloj de la base de datos. Solo lee: no cambia
+  estados ni guarda nada.
+
+Las reglas son funciones puras en `service-inactivity.ts` (pruebas en
+`service-inactivity.spec.ts`); la consulta está en
+`service-inactivity.service.ts` y la prueba e2e en
+`test/service-inactivity.e2e-spec.ts`.
+
 ## Pendiente
 
 Si aprobar un cambio devuelve el perfil a revisión (hoy no) y si al aprobar se
