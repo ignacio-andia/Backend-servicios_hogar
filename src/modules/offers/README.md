@@ -204,6 +204,26 @@ Nunca lleva dirección, nombres, montos ni documentos.
 
 `reason`: `TELEFONO_NO_REGISTRADO` o `TELEFONO_INVALIDO`. Con `available: false`, el frontend oculta o deshabilita el botón. El teléfono nunca se devuelve por separado: solo va dentro de `url`. Ningún listado ni detalle de ofertas o pedidos incluye teléfonos.
 
+## Comparación con el precio promedio
+
+Indica si el precio de una oferta está **por encima**, **dentro** o **por debajo** del promedio de los servicios de su categoría.
+
+| Endpoint                                             | Quién                           |
+| ---------------------------------------------------- | ------------------------------- |
+| `GET /api/offers/received/:offerId/price-comparison` | `CLIENTE` dueño del pedido      |
+| `GET /api/offers/me/:offerId/price-comparison`       | `TRABAJADOR` dueño de la oferta |
+
+Una oferta ajena responde 404, como las demás consultas.
+
+**Reglas** (`offer-price.rules.ts`, funciones puras con pruebas unitarias):
+
+- El promedio sale de las ofertas `ACEPTADA` de la misma categoría: es el precio que realmente se acordó. Las ofertas en negociación, rechazadas o vencidas no cuentan, y tampoco el acuerdo del mismo pedido.
+- **Dentro del promedio:** a lo sumo ±10 % del promedio (`PRICE_TOLERANCE_PERCENT`); los límites exactos cuentan como dentro.
+- Con menos de 3 servicios acordados en la categoría (`MIN_PRICE_SAMPLE`) el promedio no es representativo: responde `SIN_DATOS`, sin promedio.
+- Promedio y cantidad se calculan en la base de datos con un solo `aggregate`.
+
+Respuesta (`OfferPriceComparisonView`): `offerId`, `amount`, `category`, `sampleSize`, `minimumSample`, `tolerancePercent`, `categoryAverage` (o `null`), `differencePercent` (positivo = más caro, o `null`) y `position` (`POR_ENCIMA`, `DENTRO`, `POR_DEBAJO` o `SIN_DATOS`).
+
 ## 5. Integración con Angular
 
 Todas las llamadas llevan `Authorization: Bearer <token>`. Los montos se envían como texto (`"120.50"`) o número y se devuelven siempre como texto con 2 decimales. Las fechas se devuelven en ISO 8601 UTC.
