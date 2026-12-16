@@ -19,6 +19,8 @@ import { OrdersConfig } from './orders.config.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 import { OrderVisibilityService } from './order-visibility.service.js';
+import { TrendingServicesController } from './trending-services.controller.js';
+import { TrendingServicesService } from './trending-services.service.js';
 
 @Module({
   imports: [
@@ -41,7 +43,7 @@ import { OrderVisibilityService } from './order-visibility.service.js';
       }),
     }),
   ],
-  controllers: [OrdersController],
+  controllers: [OrdersController, TrendingServicesController],
   providers: [
     OrdersConfig,
     OrdersService,
@@ -56,6 +58,7 @@ import { OrderVisibilityService } from './order-visibility.service.js';
     OrderExpirationService,
     OrderRetentionService,
     OrdersActiveWorkSource,
+    TrendingServicesService,
   ],
   // OrdersConfig, OrderImageProcessor y OrderImageTooLargeFilter se exportan para
   // que ClaimsModule reutilice el procesamiento de fotos (WebP sin metadatos).

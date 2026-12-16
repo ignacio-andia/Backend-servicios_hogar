@@ -301,3 +301,9 @@ La priorización de reclamos (prioridad, responsable y fecha límite) agrega a #
 | 118 | GET    | `/api/orders/:orderId/recommendations`  | ✅     | [11](11-worker-recommendations.md) |
 | 119 | GET    | `/api/admin/recommendation-settings`    | ✅     | [11](11-worker-recommendations.md) |
 | 122 | PUT    | `/api/admin/recommendation-settings`    | ✅     | [11](11-worker-recommendations.md) |
+
+## Servicios en tendencia
+
+| # | Método | Ruta | Estado | Acceso | Respuesta | Códigos | Notas |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 136 | GET | `/api/services/trending` | ✅ | Público | `{ categoryId, name, requests }[]` (máximo 3) | 200 | Categorías activas con más pedidos publicados en los últimos 7 días, de mayor a menor; empates por nombre. Cuenta todos los pedidos sin importar su estado. Lista vacía si no hubo pedidos |
