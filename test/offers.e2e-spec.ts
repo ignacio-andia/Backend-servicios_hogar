@@ -666,6 +666,139 @@ describe('OffersModule: creacion y consultas (T6.2, e2e)', () => {
     });
   });
 
+  describe('comparacion con el precio promedio de la categoria', () => {
+    let category: CatalogItem;
+
+    /** Oferta creada directamente: en estas pruebas solo importan su monto y su estado. */
+    const insertOffer = async (
+      orderId: string,
+      workerId: string,
+      amount: string,
+      status: OfferStatus = OfferStatus.VIGENTE,
+    ): Promise<string> => {
+      const row = await prisma.offer.create({
+        data: {
+          orderId,
+          workerId,
+          amount,
+          status,
+          requiresVisit: false,
+          materialsIncluded: false,
+          proposedStartAt: nextMondayAt(10),
+          estimatedDurationMinutes: 60,
+          expiresAt: new Date(Date.now() + DAY),
+          closedAt: status === OfferStatus.VIGENTE ? null : new Date(),
+        },
+      });
+      return row.id;
+    };
+    /** Un servicio acordado (oferta ACEPTADA) de la categoria, con su precio. */
+    const agreed = async (amount: string) =>
+      insertOffer(
+        await newOrder(client2, category.id),
+        worker2.id,
+        amount,
+        OfferStatus.ACEPTADA,
+      );
+    /** Oferta del trabajador en un pedido nuevo del cliente, en la categoria. */
+    const priced = async (amount: string) =>
+      insertOffer(await newOrder(client, category.id), worker.id, amount);
+    const comparison = (
+      user: PublicUser,
+      side: 'received' | 'me',
+      offerId: string,
+    ) =>
+      http()
+        .get(`/api/offers/${side}/${offerId}/price-comparison`)
+        .set('Authorization', auth(user));
+
+    beforeAll(async () => {
+      // Categoria propia: el promedio no depende de las demas pruebas.
+      category = await app
+        .get(CatalogsService)
+        .create(CatalogKind.CATEGORY, admin.id, {
+          name: label('Ofertas Precios'),
+        });
+    });
+
+    it('con menos de 3 servicios acordados en la categoria no compara', async () => {
+      const offerId = await priced('250.00');
+      await agreed('100.00');
+      await agreed('200.00');
+
+      const res = await comparison(client, 'received', offerId).expect(200);
+
+      expect(res.body).toEqual({
+        offerId,
+        amount: '250.00',
+        category: { id: category.id, name: category.name },
+        sampleSize: 2,
+        minimumSample: 3,
+        tolerancePercent: 10,
+        categoryAverage: null,
+        differencePercent: null,
+        position: 'SIN_DATOS',
+      });
+    });
+
+    it('por encima, dentro o por debajo del promedio, para el cliente y el trabajador', async () => {
+      await agreed('300.00'); // 100, 200 y 300: promedio 200
+      const above = await priced('260.00');
+      const within = await priced('210.00');
+      const below = await priced('150.00');
+
+      expect(
+        (await comparison(client, 'received', above).expect(200)).body,
+      ).toMatchObject({
+        sampleSize: 3,
+        categoryAverage: '200.00',
+        differencePercent: 30,
+        position: 'POR_ENCIMA',
+      });
+      expect(
+        (await comparison(client, 'received', within).expect(200)).body,
+      ).toMatchObject({ differencePercent: 5, position: 'DENTRO' });
+      expect(
+        (await comparison(worker, 'me', below).expect(200)).body,
+      ).toMatchObject({ differencePercent: -25, position: 'POR_DEBAJO' });
+    });
+
+    it('solo cuentan los precios acordados de otros pedidos', async () => {
+      // Una oferta rechazada no es un precio acordado.
+      await insertOffer(
+        await newOrder(client2, category.id),
+        worker2.id,
+        '900.00',
+        OfferStatus.RECHAZADA,
+      );
+      // El acuerdo del mismo pedido tampoco entra en su propio promedio.
+      const orderId = await newOrder(client, category.id);
+      await insertOffer(orderId, worker2.id, '600.00', OfferStatus.ACEPTADA);
+      const offerId = await insertOffer(
+        orderId,
+        worker.id,
+        '200.00',
+        OfferStatus.SIN_EFECTO,
+      );
+
+      const res = await comparison(client, 'received', offerId).expect(200);
+
+      expect(res.body).toMatchObject({
+        sampleSize: 3,
+        categoryAverage: '200.00',
+        position: 'DENTRO',
+      });
+    });
+
+    it('una oferta ajena responde 404 y sin el rol de trabajador 403', async () => {
+      const offerId = await priced('200.00');
+
+      await comparison(client2, 'received', offerId).expect(404);
+      await comparison(worker2, 'me', offerId).expect(404);
+      await comparison(client, 'me', offerId).expect(403);
+    });
+  });
+
   describe('POST /api/offers/:offerId/counter (T6.3)', () => {
     const counter = (user: PublicUser, offerId: string, body: object) =>
       http()
